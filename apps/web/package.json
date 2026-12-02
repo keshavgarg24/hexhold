@@ -1,0 +1,31 @@
+{
+  "name": "@hexhold/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx guide/generate.ts && vite",
+    "build": "tsx guide/generate.ts && vite build && node scripts/compress.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "tsx guide/generate.ts && node --import tsx --test test/*.test.ts",
+    "guide": "tsx guide/generate.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.1.0",
+    "@fontsource-variable/figtree": "^5.1.0",
+    "@hexhold/shared": "workspace:*",
+    "h3-js": "^4.1.0",
+    "maplibre-gl": "^6.20.0",
+    "svelte": "^5.30.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^20.17.0",
+    "svelte-check": "^4.1.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "tsx": "^4.19.2"
+  }
+}

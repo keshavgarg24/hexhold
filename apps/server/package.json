@@ -1,0 +1,35 @@
+{
+  "name": "@hexhold/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild main=src/main.ts networkWorker=src/game/networkWorker.ts ops=src/opsCli.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --sourcemap --packages=external --alias:@hexhold/shared=../../packages/shared/src/index.ts",
+    "start": "node dist/main.js",
+    "check": "tsc -p tsconfig.json",
+    "test": "NODE_ENV=test node --import tsx --test test/*.test.ts",
+    "load": "tsx test/load.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@fastify/rate-limit": "^10.2.1",
+    "@fastify/static": "^10.1.12",
+    "@fastify/websocket": "^11.0.1",
+    "@hexhold/shared": "workspace:*",
+    "fastify": "^5.2.0",
+    "h3-js": "^4.1.0",
+    "jose": "^5.9.6",
+    "pg": "^8.13.1",
+    "ws": "^8.18.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/pg": "^8.11.10",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,215 @@
+/* Markers are created by the map outside Svelte, so their styles are global. */
+.name-tag,
+.cursor-tag,
+.speech,
+.flare-mark {
+  font-family: "Figtree Variable", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.name-tag,
+.cursor-tag {
+  background: rgb(13 31 46 / 0.92);
+  color: #f8f1dc;
+  border: 0;
+  border-left: 5px solid var(--cloth);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.name-tag {
+  cursor: pointer;
+}
+
+.cursor-tag {
+  border-radius: 0 8px 8px 8px;
+  pointer-events: none;
+}
+
+.speech {
+  max-width: 230px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #fbf5e3;
+  color: #10283b;
+  border-bottom: 4px solid var(--cloth);
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 30px;
+  pointer-events: none;
+}
+
+.pop-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 4px solid var(--cloth);
+  box-shadow: 0 0 0 2px #fff8e0;
+  pointer-events: none;
+  animation: pop 0.9s ease-out forwards;
+}
+
+@keyframes pop {
+  from {
+    scale: 0.4;
+    opacity: 1;
+  }
+  to {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
+
+.flare-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cloth);
+  border: 3px solid #fff8e0;
+  pointer-events: none;
+  color: transparent;
+  font-size: 0;
+}
+
+.flare-mark::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 3px solid var(--cloth);
+  animation: pop 1.2s ease-out infinite;
+}
+
+.landfall-pin {
+  width: 40px;
+  height: 48px;
+  border: 0;
+  background: #f5b841;
+  color: #10283b;
+  font: 800 19px "Bricolage Grotesque Variable", system-ui, sans-serif;
+  padding-bottom: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+  cursor: pointer;
+}
+
+.landfall-pin:hover,
+.landfall-pin:focus-visible {
+  background: #ffd45c;
+}
+
+.creature {
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  animation: bob 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes bob {
+  to {
+    translate: 0 -7px;
+  }
+}
+
+.city-tag {
+  font: 700 11.5px "Figtree Variable", system-ui, sans-serif;
+  color: #fff8e6;
+  text-shadow: 0 0 3px #10202b, 0 0 3px #10202b, 0 1px 2px #10202b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Places seen close in are told apart by colour: towns, water, wild places and landmarks. */
+.city-tag.nature {
+  color: #d9f5c9;
+  font-weight: 600;
+  font-size: 11px;
+}
+.city-tag.water {
+  color: #c4ecff;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 11px;
+}
+.city-tag.landmark {
+  color: #ffe3a3;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.here-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2f8fff;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 7px rgb(47 143 255 / 0.28), 0 2px 8px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.speech .emote-art {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.motion-0 {
+  animation: emote-bounce 0.7s ease-in-out infinite alternate;
+}
+.motion-1 {
+  animation: emote-shake 0.28s linear infinite alternate;
+}
+.motion-2 {
+  animation: emote-spin 1.8s linear infinite;
+}
+.motion-3 {
+  animation: emote-float 1.7s ease-in-out infinite alternate;
+}
+.motion-4 {
+  animation: emote-pulse 0.8s ease-in-out infinite alternate;
+}
+.motion-5 {
+  animation: emote-wave 0.6s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+
+@keyframes emote-bounce {
+  to {
+    translate: 0 -9px;
+  }
+}
+@keyframes emote-shake {
+  from {
+    translate: -3px 0;
+  }
+  to {
+    translate: 3px 0;
+  }
+}
+@keyframes emote-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes emote-float {
+  to {
+    translate: 0 -5px;
+    rotate: 4deg;
+  }
+}
+@keyframes emote-pulse {
+  to {
+    scale: 1.12;
+  }
+}
+@keyframes emote-wave {
+  from {
+    rotate: -11deg;
+  }
+  to {
+    rotate: 11deg;
+  }
+}

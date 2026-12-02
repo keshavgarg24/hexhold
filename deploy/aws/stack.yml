@@ -1,0 +1,157 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Hexhold on one small ARM server, with an S3 bucket for off-machine backups.
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: An existing EC2 key pair, used by deploy/ship.sh.
+  AdminCidr:
+    Type: String
+    Description: The only address allowed to sign in over SSH, for example 203.0.113.7/32.
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/(2[4-9]|3[0-2])$'
+    ConstraintDescription: Use your own address with /32. Wide ranges are refused.
+  InstanceType:
+    Type: String
+    Default: t4g.small
+    AllowedValues: [t4g.small, t4g.medium, c7g.medium, m7g.medium, c7g.large]
+  DiskGiB:
+    Type: Number
+    Default: 30
+    MinValue: 20
+  UbuntuImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Where billing warnings go. Leave empty for no budget.
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 20
+    MinValue: 1
+
+Conditions:
+  Alerts: !Not [!Equals [!Ref AlertEmail, ""]]
+  Burstable: !Or [!Equals [!Ref InstanceType, t4g.small], !Equals [!Ref InstanceType, t4g.medium]]
+
+Resources:
+  Backups:
+    Type: AWS::S3::Bucket
+    # Kept even if the stack is deleted, so a mistake cannot take the backups with it.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-backups
+            Status: Enabled
+            ExpirationInDays: 30
+
+  BackupsOverTlsOnly:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Backups
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt Backups.Arn, !Sub "${Backups.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: write-backups
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: ["s3:ListBucket"], Resource: !GetAtt Backups.Arn }
+              # It can add and read backups, but not delete them.
+              - { Effect: Allow, Action: ["s3:PutObject", "s3:GetObject"], Resource: !Sub "${Backups.Arn}/*" }
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Hexhold. SSH from the owner only; web traffic arrives through the tunnel.
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr }
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref UbuntuImage
+      KeyName: !Ref KeyName
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds: [!GetAtt Firewall.GroupId]
+      # "standard" never bills for extra CPU: a spike slows the machine instead of growing the bill.
+      CreditSpecification: !If [Burstable, { CPUCredits: standard }, !Ref "AWS::NoValue"]
+      MetadataOptions:
+        HttpTokens: required
+        # Two hops lets the backup container use the instance role.
+        HttpPutResponseHopLimit: 2
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeSize: !Ref DiskGiB, VolumeType: gp3, Encrypted: true, DeleteOnTermination: false }
+      Tags: [{ Key: Name, Value: hexhold }]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y docker.io docker-compose-v2 unattended-upgrades rsync
+          systemctl enable --now docker
+          usermod -aG docker ubuntu
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          printf 'PasswordAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/00-hexhold.conf
+          systemctl restart ssh
+          install -d -o ubuntu -g ubuntu /opt/hexhold /opt/hexhold/world /opt/hexhold/backups
+          touch /opt/hexhold/.ready
+
+  # Counts spending before credits are taken off, so a bill is seen coming while credits still cover it.
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: Alerts
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUSD, Unit: USD }
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  ServerAddress:
+    Value: !GetAtt Server.PublicIp
+  BackupBucket:
+    Value: !Ref Backups

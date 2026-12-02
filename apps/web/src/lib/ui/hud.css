@@ -1,0 +1,303 @@
+/*
+ * One grid holds everything drawn over the map. Each piece lives in a region and takes only the room
+ * that region has, scrolling inside it when there is not enough, so no two pieces can cover each
+ * other at any screen size. Only dialogs, the tour and the full-screen phone chat sit above it.
+ */
+.hud {
+  --side: clamp(272px, 29vw, 380px);
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: grid;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "start middle end"
+    "dock dock end";
+}
+
+.hud.with-panel {
+  grid-template-columns: var(--side) minmax(0, 1fr) minmax(0, 390px);
+}
+
+.hud-start {
+  grid-area: start;
+}
+.hud-middle {
+  grid-area: middle;
+  align-items: center;
+}
+.hud-end {
+  grid-area: end;
+  align-items: flex-end;
+}
+.hud-dock {
+  grid-area: dock;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.hud-col,
+.hud-left,
+.hud-search,
+.hud-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Empty room in a column lets the map be dragged through it. */
+.hud-brand,
+.hud-side,
+.hud-centre,
+.hud-top,
+.hud-tools {
+  display: flex;
+  min-width: 0;
+}
+
+.hud-brand {
+  flex: none;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.hud-left {
+  flex: 1 1 0;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+.hud-top {
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  width: 100%;
+}
+.hud-centre {
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.hud-search {
+  flex: 0 1 auto;
+  width: 100%;
+}
+.hud-side {
+  flex: none;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+/* The card and the map buttons share the bottom corner, side by side. */
+.hud-corner {
+  flex: 1 1 0;
+  min-height: 150px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.hud-card {
+  flex: 1 1 0;
+  max-height: 100%;
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+.hud-card > * {
+  min-height: 0;
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 350px;
+}
+.hud-tools {
+  flex: none;
+  max-height: 100%;
+}
+
+.hud-panel {
+  grid-area: end;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+
+.hud-brand > *,
+.hud-left > *,
+.hud-top > *,
+.hud-centre > *,
+.hud-search > *,
+.hud-side > *,
+.hud-card > *,
+.hud-tools > *,
+.hud-dock > *,
+.hud-panel > * {
+  pointer-events: auto;
+}
+
+/* While search results or the view list are open they take the whole column. */
+.hud:has(.search.floating.open) :is(.hud-side, .hud-corner),
+.hud:has(.views .menu) .hud-corner {
+  display: none;
+}
+
+.hud:has(.views .menu) .hud-side {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Stacked in one column, so the view list can be given exactly the height that is left. */
+.hud:has(.views .menu) .hud-side > .side {
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+.hud:has(.views .menu) .views {
+  flex: 1 1 0;
+  width: 100%;
+}
+
+/* Short windows give up the pennants first; the standings button still shows the leader. */
+@media (max-height: 760px), (max-width: 1099px) {
+  .hud [data-tour="standings"] {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .hud,
+  .hud.with-panel {
+    gap: 7px;
+    padding: calc(8px + env(safe-area-inset-top)) 8px 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand side"
+      "search search"
+      "middle middle"
+      "left left"
+      "corner corner"
+      "dock dock";
+  }
+
+  .hud-start,
+  .hud-end {
+    display: contents;
+  }
+
+  .hud-brand {
+    grid-area: brand;
+    align-self: start;
+    justify-self: start;
+  }
+  .hud-side {
+    grid-area: side;
+    align-self: start;
+    justify-self: end;
+  }
+  .hud-search {
+    grid-area: search;
+    max-height: 62dvh;
+  }
+  .hud-middle {
+    grid-area: middle;
+    max-height: 34dvh;
+    overflow-y: auto;
+  }
+  .hud-middle .hud-centre {
+    flex: none;
+  }
+  .hud-left {
+    grid-area: left;
+  }
+  .hud-corner {
+    grid-area: corner;
+    min-height: 0;
+    margin-bottom: 2px;
+  }
+  .hud-card > * {
+    max-width: none;
+  }
+  .hud-dock {
+    margin: 0 -8px;
+  }
+
+  /* A phone has room for one large thing at a time. */
+  .hud:has(.search.floating.open) :is(.hud-middle, .hud-left) {
+    display: none;
+  }
+  .hud:has(.search.floating.open) .hud-search {
+    grid-row: 2 / 6;
+    max-height: none;
+  }
+  .hud:has(.views .menu) .hud-side {
+    grid-row: 1 / 6;
+    grid-column: 1 / -1;
+    align-self: stretch;
+    z-index: 2;
+  }
+  .hud:has(.views .menu) :is(.hud-brand, .hud-search, .hud-middle, .hud-left) {
+    display: none;
+  }
+  .hud:has(.bar) .hud-middle {
+    grid-row: 3 / 6;
+    max-height: none;
+  }
+  /* The timer card takes exactly the room there is, and scrolls inside itself. */
+  .hud:has(.bar) .hud-middle {
+    overflow: hidden;
+  }
+
+  .hud:has(.bar) .hud-middle .hud-centre {
+    flex: 1 1 0;
+  }
+  .hud:has(.bar) :is(.hud-left, .hud-corner) {
+    display: none;
+  }
+  .hud:has(.welcome:not(.collapsed)) .hud-corner {
+    display: none;
+  }
+  .hud:has(.welcome:not(.collapsed)) .hud-left {
+    grid-row: 3 / -1;
+    margin: 0 -8px;
+  }
+
+  .hud-panel {
+    grid-area: 1 / 1 / 6 / -1;
+    margin: 0 -8px;
+  }
+
+  /* A panel or the chat is a screen of its own on a phone; what is behind it is put away. */
+  .hud.with-panel :is(.hud-brand, .hud-middle, .hud-left) {
+    display: none;
+  }
+  .hud:has(.chat.open)
+    :is(.hud-brand, .hud-search, .hud-side, .hud-middle, .hud-corner, .hud-dock, .hud-left > details) {
+    visibility: hidden;
+  }
+}
+
+/* A phone held sideways: the dock would take half the height, so it is made compact. */
+@media (max-height: 520px) and (min-width: 761px) {
+  .hud {
+    gap: 7px;
+    padding-block: 6px;
+  }
+}

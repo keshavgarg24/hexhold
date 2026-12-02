@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+deploy/*.env
+.data/
+tools/worldgen/.cache/
+# Built by `pnpm world`; several hundred megabytes.
+apps/web/public/world/
+apps/web/guide/index.html
+*.log
+.DS_Store
+deploy/backups/

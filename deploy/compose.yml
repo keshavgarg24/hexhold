@@ -1,0 +1,132 @@
+# Production on one AWS machine. Cloudflare reaches the app through a tunnel the server opens itself,
+# so no web port is open to the internet. `deploy/ship.sh` copies this to the server and runs it.
+name: hexhold
+
+x-logging: &logging
+  driver: json-file
+  options:
+    # Without a limit, container logs grow until the disk is full.
+    max-size: 10m
+    max-file: "5"
+
+services:
+  app:
+    image: hexhold:${APP_VERSION:-latest}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATABASE_URL: postgresql://hexhold:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/hexhold
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set it in .env}
+      # Safe because only the tunnel can reach the app, and it sets this header itself.
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER-cf-connecting-ip}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      WORLD_PUBLIC_URL: ${WORLD_PUBLIC_URL:-}
+      WORLD_DIR: /world
+      SEASON_DAYS: ${SEASON_DAYS:-7}
+      NETWORK_WORKERS: ${NETWORK_WORKERS:-1}
+      MAX_CONNECTIONS: ${MAX_CONNECTIONS:-2000}
+      MAX_CONNECTIONS_PER_IP: ${MAX_CONNECTIONS_PER_IP:-60}
+      ACCOUNTS_PER_IP_PER_HOUR: ${ACCOUNTS_PER_IP_PER_HOUR:-60}
+      API_REQUESTS_PER_IP_PER_MINUTE: ${API_REQUESTS_PER_IP_PER_MINUTE:-1200}
+      SIGNUP_WORK_BITS: ${SIGNUP_WORK_BITS:-16}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OPS_TOKEN: ${OPS_TOKEN:-}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-768}
+    volumes:
+      - ${WORLD_PATH:-./world}:/world:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: ${APP_MEMORY:-1200m}
+    stop_grace_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [edge, data]
+
+  tunnel:
+    # Only started where COMPOSE_PROFILES includes "tunnel", which the production settings do.
+    profiles: [tunnel]
+    # Pin this to a release you have tested once you are live.
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    logging: *logging
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      - app
+    networks: [edge]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    shm_size: 128mb
+    # Modest settings for a small machine shared with the app.
+    command: postgres -c shared_buffers=128MB -c max_connections=30 -c work_mem=4MB
+    environment:
+      POSTGRES_USER: hexhold
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: hexhold
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hexhold"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt: [no-new-privileges:true]
+    networks: [data]
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      PGHOST: postgres
+      PGUSER: hexhold
+      PGDATABASE: hexhold
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  # Copies each backup off the machine to S3, using the instance's own role: no keys on disk.
+  offsite:
+    profiles: [s3]
+    image: amazon/aws-cli:2.27.0
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      BACKUP_BUCKET: ${BACKUP_BUCKET:-}
+    volumes:
+      - ./backups:/backups:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'while true; do aws s3 sync /backups "s3://$$BACKUP_BUCKET/db/" --exclude "*.part" --only-show-errors || echo "offsite copy FAILED" >&2; sleep 3600; done'
+    networks: [edge]
+
+networks:
+  edge:
+  # The database has no route to the outside world.
+  data:
+    internal: true
+
+volumes:
+  pgdata:

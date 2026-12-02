@@ -1,0 +1,13 @@
+# Runs the production containers on your own computer, without Cloudflare or S3.
+#   docker compose --env-file deploy/local.env -f deploy/compose.yml -f deploy/compose.local.yml up -d --build --wait
+services:
+  app:
+    build:
+      context: ..
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-3080}:3001"
+    environment:
+      ALLOWED_ORIGINS: http://localhost:${LOCAL_PORT:-3080}
+      CLIENT_IP_HEADER: ""
+    volumes:
+      - ../apps/web/public/world:/world:ro

@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.data
+tools/worldgen/.cache
+apps/web/public/world
+deploy/backups
+deploy/*.env
+.env
+.git
+**/*.log
+.claude

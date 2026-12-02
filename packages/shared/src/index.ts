@@ -1,0 +1,25 @@
+// Kept first: it configures validation before any rule is built.
+import './validation';
+export * from './atlas';
+export * from './avatar';
+export * from './chat';
+export * from './focus';
+export * from './heap';
+export * from './ids';
+export * from './landfall';
+export * from './legal';
+export * from './lifeline';
+export * from './mapgen';
+export * from './places';
+export * from './profile';
+export * from './progression';
+export * from './protocol';
+export * from './purposes';
+export * from './rooms';
+export * from './rules';
+export * from './search';
+export * from './social';
+export * from './terrain';
+export * from './unpack';
+export * from './wonders';
+export * from './work';
