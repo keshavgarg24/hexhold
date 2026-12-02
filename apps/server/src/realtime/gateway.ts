@@ -13,6 +13,8 @@ export class Gateway implements SocialEvents, ChatBus {
   isFocusing: (playerId: string) => boolean = () => false;
   load: () => Load = () => 'normal';
   count: (name: string, by?: number) => void = () => {};
+  /** Called when a direct message arrives for someone who is not connected. */
+  unseenMessage: (recipientId: string, fromName: string) => void = () => {};
 
   /** Who has each conversation open. One set across all rooms. */
   private readonly listeners = new Map<string, Set<Client>>();
@@ -91,5 +93,6 @@ export class Gateway implements SocialEvents, ChatBus {
 
   message(recipientId: string, message: DirectMessage, from: PlayerSummary) {
     this.toPlayer(recipientId, { type: 'direct', message, from });
+    if (!this.isOnline(recipientId)) this.unseenMessage(recipientId, from.name);
   }
 }

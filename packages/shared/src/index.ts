@@ -3,6 +3,7 @@ import './validation';
 export * from './atlas';
 export * from './avatar';
 export * from './chat';
+export * from './countries';
 export * from './focus';
 export * from './heap';
 export * from './ids';

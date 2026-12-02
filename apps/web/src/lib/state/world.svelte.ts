@@ -6,6 +6,7 @@ import {
   type SearchRow,
   blockOf,
   cellAt,
+  countryCode,
   placeImportance,
   prepareRows,
   rankPlaces,
@@ -15,7 +16,6 @@ import {
   unpack,
 } from '@hexhold/shared';
 import { PackReader, TerrainLoader, getJson, worldFile } from '../map/loader';
-import { countryCode } from './countries';
 
 /** Fine terrain blocks the page keeps; each covers about 1,700 square kilometres. */
 const BLOCKS_KEPT = 400;

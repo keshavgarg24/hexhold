@@ -1,5 +1,5 @@
 // Country names come from the browser itself, so they cost nothing to download.
-import { searchKey } from '@hexhold/shared';
+import { searchKey } from './places';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const SHORT_FORMS: Record<string, string> = { usa: 'US', america: 'US', uk: 'GB', britain: 'GB', uae: 'AE' };

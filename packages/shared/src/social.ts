@@ -47,6 +47,11 @@ export const supportBody = z.object({
     .partial()
     .optional(),
 });
+export const deviceBody = z.object({
+  token: z.string().max(200),
+  platform: z.enum(['ios', 'android']),
+});
+export const deviceRemovalBody = z.object({ token: z.string().max(200) });
 export const eraseBody = z.object({ recoveryKey: z.string().max(60) });
 export const suspendBody = z.object({ reason: line(200) });
 export const postBody = z.object({ body: block(POST_MAX, 1) });

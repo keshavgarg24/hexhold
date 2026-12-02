@@ -350,4 +350,15 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX support_by_email ON support_requests (email, created_at DESC);
   CREATE INDEX support_by_source ON support_requests (source, created_at DESC)
   `,
+  `
+  -- Phones that may be sent notifications, such as a presence check while the app is closed.
+  CREATE TABLE push_devices (
+    token       TEXT        PRIMARY KEY,
+    account_id  TEXT        NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    platform    TEXT        NOT NULL CHECK (platform IN ('ios', 'android')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen   TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX push_by_account ON push_devices (account_id, last_seen DESC)
+  `,
 ];

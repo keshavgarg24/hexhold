@@ -13,6 +13,8 @@ import {
   chatReadBody,
   chatReportBody,
   createRoomBody,
+  deviceBody,
+  deviceRemovalBody,
   emotesBody,
   eraseBody,
   focusFinishBody,
@@ -51,6 +53,8 @@ import type { Buddies } from '../focus/buddies';
 import type { Focus } from '../focus/focus';
 import type { Sprints } from '../focus/sprints';
 import type { LoadGuard } from '../ops/guard';
+import { Push as PushService } from '../push/push';
+import type { Push } from '../push/push';
 import type { RoomAdministration } from '../rooms/admin';
 import type { Rooms } from '../rooms/rooms';
 import type { HumanCheck } from '../security/turnstile';
@@ -62,6 +66,7 @@ export interface ApiServices {
   config: Config;
   support: Support;
   lifecycle: Lifecycle;
+  push: Push;
   connections: () => number;
   accounts: Accounts;
   social: Social;
@@ -106,6 +111,7 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     addressOf,
     support,
     lifecycle,
+    push,
     connections,
   } = services;
   const publicChanged = (id: string) => rooms.updateIdentity(id, {});
@@ -156,6 +162,26 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
   app.get('/status', limit(60, '1 minute'), (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
     return { full: !guard.admits() };
+  });
+
+  /** What a phone app checks on start: whether it is too old for this server, and whether it is full. */
+  app.get('/meta', limit(120, '1 minute'), (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { api: 1, minAppVersion: config.MIN_APP_VERSION, full: !guard.admits() };
+  });
+
+  app.put('/devices', limit(20, '10 minutes'), async (request, reply) => {
+    const id = await requireUser(request);
+    const { token, platform } = parse(deviceBody, request.body);
+    if (!PushService.valid(token)) throw new HttpError(400, 'That is not a notification token.');
+    await push.register(id, token, platform);
+    reply.code(204);
+  });
+
+  app.delete('/devices', limit(20, '10 minutes'), async (request, reply) => {
+    const id = await requireUser(request);
+    await push.unregister(id, parse(deviceRemovalBody, request.body).token);
+    reply.code(204);
   });
 
   /** Reports to whoever runs the site. Open while the server is full: that is when it is needed. */

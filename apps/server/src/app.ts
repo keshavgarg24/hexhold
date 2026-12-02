@@ -24,10 +24,12 @@ import { registerOps } from './http/ops';
 import { log } from './log';
 import { LoadGuard } from './ops/guard';
 import { Metrics } from './ops/metrics';
+import { Push } from './push/push';
 import { Gateway } from './realtime/gateway';
 import { RoomAdministration } from './rooms/admin';
 import { type Engine, Rooms } from './rooms/rooms';
 import { clientAddress, limitKey } from './security/clientIp';
+import { isOriginAllowed } from './security/origin';
 import { turnstile } from './security/turnstile';
 import { Social } from './social/social';
 import { Support } from './support/support';
@@ -78,7 +80,20 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
   const gateway = new Gateway();
   const rooms = new Rooms({ db, earth, gateway, publicSeasonDays: config.SEASON_DAYS });
   gateway.attach(rooms);
-  const focus = new Focus(db, rooms, (id, message) => gateway.toPlayer(id, message));
+  const push = new Push(db);
+  gateway.unseenMessage = (id, from) =>
+    void push.toAccount(id, { title: 'New message', body: `From ${from}`, data: { kind: 'message' } });
+  const focus = new Focus(db, rooms, (id, message) => {
+    gateway.toPlayer(id, message);
+    // A phone with the app closed cannot see the prompt, so it is sent as a notification too.
+    if (message.type === 'checkin') {
+      void push.toAccount(id, {
+        title: 'Still focusing?',
+        body: 'Tap to say you are here.',
+        data: { kind: 'checkin' },
+      });
+    }
+  });
   gateway.isFocusing = focus.isFocusing;
   const sprints = new Sprints(db, rooms, focus);
   const accounts = new Accounts(db, rooms, config.JWT_SECRET);
@@ -111,6 +126,18 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
     // Once a browser has reached the site securely, it should never try it any other way.
     if (config.NODE_ENV === 'production') reply.header('Strict-Transport-Security', 'max-age=31536000');
   });
+
+  // While developing, the app's web preview runs on another port and needs to be allowed to call the API.
+  if (config.NODE_ENV === 'development') {
+    app.addHook('onRequest', async (request, reply) => {
+      reply.headers({
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'authorization, content-type, x-utc-offset',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      });
+      if (request.method === 'OPTIONS') return reply.code(204).send();
+    });
+  }
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     const status = error instanceof HttpError ? error.status : (error.statusCode ?? 500);
@@ -177,15 +204,13 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
     return { ok };
   });
 
-  const originAllowed = (origin: string | undefined, host: string | undefined) => {
-    if (!origin) return config.NODE_ENV !== 'production';
-    if (config.ALLOWED_ORIGINS.length) return config.ALLOWED_ORIGINS.includes(origin);
-    try {
-      return new URL(origin).host === host;
-    } catch {
-      return false;
-    }
-  };
+  const originAllowed = (origin: string | undefined, host: string | undefined) =>
+    isOriginAllowed({
+      origin,
+      host,
+      allowed: config.ALLOWED_ORIGINS,
+      development: config.NODE_ENV === 'development',
+    });
 
   const perIp = new Map<string, number>();
   const alive = new WeakSet<WebSocket>();
@@ -274,6 +299,7 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
         addressOf,
         support,
         lifecycle,
+        push,
         connections: () => liveConnections,
       }),
     {

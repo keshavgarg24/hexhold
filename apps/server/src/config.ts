@@ -29,7 +29,7 @@ const schema = z
           .filter(Boolean),
       ),
     TRUST_PROXY: flag,
-    /** A header that carries the visitor's address, such as cf-connecting-ip behind Cloudflare Tunnel. */
+    /** A header that carries the visitor's address, such as cf-connecting-ip behind Cloudflare. */
     CLIENT_IP_HEADER: z
       .string()
       .default('')
@@ -53,6 +53,11 @@ const schema = z
     METRICS_TOKEN: z.string().min(16).optional(),
     /** Set to use the operator tools. They answer only requests made on the server itself. */
     OPS_TOKEN: z.string().min(24).optional(),
+    /** The oldest phone app this server still works with; older ones are asked to update. */
+    MIN_APP_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .default('1.0.0'),
     ACCOUNTS_PER_IP_PER_HOUR: z.coerce.number().int().positive().default(60),
     /** Data requests from one address. A school or office shares one address between many people. */
     API_REQUESTS_PER_IP_PER_MINUTE: z.coerce.number().int().positive().default(1200),

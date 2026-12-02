@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { type FoundPlace, cellAt, parseCoordinates, placeKind } from '@hexhold/shared';
-  import { countryName } from '../../state/countries';
-  import { stored } from '../../state/session';
+  import { type FoundPlace, cellAt, countryName, parseCoordinates, placeKind } from '@hexhold/shared';
+    import { stored } from '../../state/session';
   import { flyTo, ui } from '../../state/ui.svelte';
   import { type Place, worldData } from '../../state/world.svelte';
 
