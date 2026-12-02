@@ -20,6 +20,7 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useLayout } from '../lib/layout';
 import { TOUCH, colors, fonts, radius, space } from '../theme';
+import { type Mood, Pip } from './Pip';
 import { T } from './text';
 
 export { T } from './text';
@@ -517,12 +518,17 @@ export function Empty({
   children,
   icon = 'cube-outline' as Icon,
   action,
-}: { title: string; children?: ReactNode; icon?: Icon; action?: ReactNode }) {
+  pip,
+}: { title: string; children?: ReactNode; icon?: Icon; action?: ReactNode; pip?: Mood }) {
   return (
     <View style={styles.state}>
-      <View style={styles.stateIcon}>
-        <Ionicons name={icon} size={30} color={colors.gold} />
-      </View>
+      {pip ? (
+        <Pip mood={pip} size={96} />
+      ) : (
+        <View style={styles.stateIcon}>
+          <Ionicons name={icon} size={30} color={colors.gold} />
+        </View>
+      )}
       <T v="title" style={{ textAlign: 'center' }}>
         {title}
       </T>
@@ -540,9 +546,7 @@ export function Empty({
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <View style={styles.state} accessibilityRole="alert">
-      <View style={[styles.stateIcon, { backgroundColor: '#4a1f1a' }]}>
-        <Ionicons name="cloud-offline-outline" size={30} color={colors.danger} />
-      </View>
+      <Pip mood="think" size={88} />
       <T v="title" style={{ textAlign: 'center' }}>
         Could not load this
       </T>

@@ -1,20 +1,27 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { api } from '../api/client';
+import { toast } from '../ui/Toast';
 import { routeFor } from './notificationRoutes';
 import { storage } from './storage';
 
 const KEY = 'hexhold.push';
 
+// With the app open, a notification is shown as the app's own banner instead of the system's, so it
+// matches everything else and a tap goes straight to the right screen.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const { title, body, data } = notification.request.content;
+    const path = routeFor(data);
+    toast(body ?? '', 'info', {
+      title: title ?? undefined,
+      onPress: path ? () => router.push(path as never) : undefined,
+    });
+    return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+  },
 });
 
 /** The project id comes from running `eas init` once; until then notifications are simply unavailable. */

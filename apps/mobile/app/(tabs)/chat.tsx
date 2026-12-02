@@ -3,18 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { api } from '../../src/api/client';
 import { ago } from '../../src/lib/format';
-import {
-  Card,
-  Empty,
-  Initial,
-  ListRow,
-  ListSkeleton,
-  Load,
-  Screen,
-  Section,
-  Segmented,
-  T,
-} from '../../src/ui';
+import { Card, Empty, ListRow, ListSkeleton, Load, Screen, Section, Segmented, T } from '../../src/ui';
+import { Avatar } from '../../src/ui/Avatar';
 
 export default function Chat() {
   const [tab, setTab] = useState<'channels' | 'direct'>('channels');
@@ -54,7 +44,7 @@ export default function Chat() {
               />
             );
             return list.length === 0 ? (
-              <Empty title="No conversations yet" icon="chatbubbles-outline">
+              <Empty title="No conversations yet" pip="hello">
                 Join a room or open a lounge to start talking.
               </Empty>
             ) : (
@@ -75,7 +65,7 @@ export default function Chat() {
         <Load query={direct} skeleton={<ListSkeleton rows={5} />}>
           {(list) =>
             list.length === 0 ? (
-              <Empty title="No messages yet" icon="mail-outline">
+              <Empty title="No messages yet" pip="wave">
                 Open someone’s profile and press Message to start a conversation.
               </Empty>
             ) : (
@@ -83,7 +73,7 @@ export default function Chat() {
                 {list.map((c) => (
                   <ListRow
                     key={c.with.gameId}
-                    lead={<Initial name={c.with.name} color={c.with.color} />}
+                    lead={<Avatar avatar={c.with.avatar} size={40} />}
                     title={c.with.name}
                     detail={`${c.last.body}, ${ago(c.last.at)}`}
                     badge={c.unread || undefined}

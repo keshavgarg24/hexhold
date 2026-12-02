@@ -83,7 +83,7 @@ export default function Rooms() {
           <Load query={mine} skeleton={<ListSkeleton rows={4} />}>
             {(data) =>
               data.mine.length === 0 ? (
-                <Empty title="No rooms yet" icon="people-outline">
+                <Empty title="No rooms yet" pip="wave">
                   Create one for your class, team or friends, or find a public room under Discover.
                 </Empty>
               ) : (
@@ -114,7 +114,7 @@ export default function Rooms() {
           <Load query={directory} skeleton={<ListSkeleton rows={4} />}>
             {(data) =>
               data.rooms.length === 0 ? (
-                <Empty title="No public rooms found" icon="search-outline">
+                <Empty title="No public rooms found" pip="think">
                   Try a different word, or create the first one.
                 </Empty>
               ) : (

@@ -57,7 +57,7 @@ export default function Insights() {
       >
         {(data) =>
           data.sessions === 0 ? (
-            <Empty title="No sessions yet" icon="stats-chart-outline">
+            <Empty title="No sessions yet" pip="focus">
               Finish a few focus sessions and your best hours and days show up here.
             </Empty>
           ) : (

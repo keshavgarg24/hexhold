@@ -8,7 +8,7 @@ export function Logo({ size = 64, flag = '#f5b841' }: { size?: number; flag?: st
       height={size}
       viewBox="0 0 64 64"
       accessibilityRole="image"
-      accessibilityLabel="Hexhold"
+      accessibilityLabel="holdyour.space"
     >
       <Path
         d="M32 2 58 17v30L32 62 6 47V17z"

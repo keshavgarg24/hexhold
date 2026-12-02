@@ -8,11 +8,11 @@
     },
     "preview": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_URL": "https://hexhold.online" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://holdyour.space" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://hexhold.online" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://holdyour.space" }
     }
   },
   "submit": { "production": {} }

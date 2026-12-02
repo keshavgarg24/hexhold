@@ -93,7 +93,7 @@ export default function Settings() {
       else
         toast(
           result === 'denied'
-            ? 'Notifications are off for Hexhold in your phone’s settings.'
+            ? 'Notifications are off for holdyour.space in your phone’s settings.'
             : 'Notifications are not set up in this build yet.',
           'bad',
         );
@@ -125,7 +125,7 @@ export default function Settings() {
   async function takeData() {
     try {
       await Share.share({
-        title: 'My Hexhold data',
+        title: 'My holdyour.space data',
         message: JSON.stringify(await api.exportMyData(), null, 2),
       });
     } catch (failure) {
@@ -263,7 +263,7 @@ export default function Settings() {
         }}
       />
       <View style={{ alignItems: 'center' }}>
-        <T v="small">Hexhold {APP_VERSION}</T>
+        <T v="small">holdyour.space {APP_VERSION}</T>
       </View>
     </Screen>
   );

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Hexhold",
-    "slug": "hexhold",
-    "scheme": "hexhold",
+    "name": "holdyour.space",
+    "slug": "holdyour",
+    "scheme": "holdyour",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -10,15 +10,15 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "online.hexhold.app",
+      "bundleIdentifier": "space.holdyour.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "Hexhold uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
+        "NSLocationWhenInUseUsageDescription": "holdyour.space uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
       },
       "icon": "./assets/icon.png"
     },
     "android": {
-      "package": "online.hexhold.app",
+      "package": "space.holdyour.app",
       "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
       "blockedPermissions": ["RECORD_AUDIO", "CAMERA"],
       "adaptiveIcon": {
@@ -41,7 +41,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Hexhold uses your location only when you press Find me."
+          "locationWhenInUsePermission": "holdyour.space uses your location only when you press Find me."
         }
       ],
       [

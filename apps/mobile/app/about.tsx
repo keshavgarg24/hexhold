@@ -1,6 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { View } from 'react-native';
 import { API_URL, APP_VERSION } from '../src/config';
+import { useTour } from '../src/state/tour';
 import { Card, Header, ListRow, Logo, Screen, T } from '../src/ui';
 
 const open = (path: string) => WebBrowser.openBrowserAsync(`${API_URL}${path}`);
@@ -10,7 +11,7 @@ export default function About() {
     <Screen header={<Header title="Help and legal" />}>
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>
         <Logo size={72} />
-        <T v="title">Hexhold</T>
+        <T v="title">holdyour.space</T>
         <T v="small">Version {APP_VERSION}</T>
       </View>
       <Card style={{ padding: 4 }}>

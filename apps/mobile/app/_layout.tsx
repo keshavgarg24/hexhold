@@ -15,18 +15,21 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api } from '../src/api/client';
 import { APP_VERSION } from '../src/config';
+import { useGameConnection } from '../src/game/useGameConnection';
 import { useNotificationTaps } from '../src/lib/push';
 import { olderThan } from '../src/lib/version';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
 import { Notice, Screen, SheetHost, T, ToastHost } from '../src/ui';
 import { Splash } from '../src/ui/Splash';
+import { TourHost } from '../src/ui/Tour';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queries = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } });
 
 function Gate() {
+  useGameConnection();
   const status = useSession((s) => s.status);
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, refetchInterval: 60_000 });
   const signedIn = status === 'in';
@@ -38,7 +41,8 @@ function Gate() {
         <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
           <T v="display">Time to update</T>
           <T>
-            This version of Hexhold is too old for the server. Update it from the app store to keep playing.
+            This version of holdyour.space is too old for the server. Update it from the app store to keep
+            playing.
           </T>
         </View>
       </Screen>
@@ -58,7 +62,6 @@ function Gate() {
             name="focus/running"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
           />
-          <Stack.Screen name="tour" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="dm/[id]" />
           <Stack.Screen name="player/[id]" />
@@ -75,7 +78,7 @@ function Gate() {
       {meta.data?.full && signedIn === false ? (
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: 32 }}>
           <Notice tone="bad">
-            Hexhold is full right now. Keep trying, or tell us from the sign-in screen.
+            holdyour.space is full right now. Keep trying, or tell us from the sign-in screen.
           </Notice>
         </View>
       ) : null}
@@ -115,6 +118,7 @@ export default function Root() {
             <>
               <Gate />
               <SheetHost />
+              <TourHost />
               <ToastHost />
             </>
           ) : fontsReady ? (

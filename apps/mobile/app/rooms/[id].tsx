@@ -14,7 +14,6 @@ import {
   Chip,
   Field,
   Header,
-  Initial,
   ListRow,
   Load,
   Row,
@@ -27,6 +26,7 @@ import {
   toast,
 } from '../../src/ui';
 import type { SheetProps } from '../../src/ui';
+import { Avatar } from '../../src/ui/Avatar';
 
 function SprintSheet({ roomId, close }: SheetProps & { roomId: string }) {
   const client = useQueryClient();
@@ -103,7 +103,7 @@ function SprintCard({ roomId, sprint }: { roomId: string; sprint: Sprint }) {
       </T>
       <Row style={{ flexWrap: 'wrap' }}>
         {sprint.members.slice(0, 8).map((m) => (
-          <Initial key={m.gameId} name={m.name} color={m.color} size={34} />
+          <Avatar key={m.gameId} avatar={m.avatar} size={34} />
         ))}
       </Row>
       <Button
@@ -216,7 +216,9 @@ export default function RoomDetail() {
                         variant="secondary"
                         icon="share-outline"
                         onPress={() =>
-                          void Share.share({ message: `Join ${r.name} on Hexhold with the code ${r.code}` })
+                          void Share.share({
+                            message: `Join ${r.name} on holdyour.space with the code ${r.code}`,
+                          })
                         }
                         style={{ flex: 1 }}
                       />

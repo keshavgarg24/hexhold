@@ -46,7 +46,7 @@ export default function Thread() {
             contentContainerStyle={{ padding: space.lg, gap: space.sm, flexGrow: 1 }}
             ListEmptyComponent={
               <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
-                <Empty title="Say hello" icon="chatbubble-outline">
+                <Empty title="Say hello" pip="wave">
                   Your messages with {thread.data?.with.name} show up here.
                 </Empty>
               </View>

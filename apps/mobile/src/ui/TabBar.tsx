@@ -6,6 +6,16 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useLayout } from '../lib/layout';
 import { RAIL, TABBAR, colors, fonts, lift, radius } from '../theme';
 import { tap } from './base';
+import { useTourTarget } from './useTourTarget';
+
+function Mark({ id, style, children }: { id: string; style: object; children: React.ReactNode }) {
+  const ref = useTourTarget(id);
+  return (
+    <View ref={ref} collapsable={false} style={style}>
+      {children}
+    </View>
+  );
+}
 
 type Icon = keyof typeof Ionicons.glyphMap;
 const ICONS: Record<string, { off: Icon; on: Icon; label: string }> = {
@@ -99,50 +109,58 @@ export function TabBar({
           const count = badges?.[route.name] ?? 0;
           const ink = on ? colors.deep : colors.mist;
           return (
-            <Pressable
+            <Mark
               key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={count ? `${meta?.label}, ${count} unread` : meta?.label}
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                tap();
-                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!on && !event.defaultPrevented) navigateToTab(route.key);
-              }}
-              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              style={{
-                flex: rail ? undefined : 1,
-                height: rail ? 72 : undefined,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 1,
-              }}
+              id={`nav-${route.name}`}
+              style={{ flex: rail ? undefined : 1, height: rail ? 72 : undefined }}
             >
-              <View>
-                <Ionicons name={on ? meta?.on : meta?.off} size={23} color={ink} />
-                {count ? (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      right: -10,
-                      minWidth: 18,
-                      height: 18,
-                      borderRadius: 9,
-                      paddingHorizontal: 4,
-                      backgroundColor: colors.danger,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: '#26070a' }}>
-                      {count > 99 ? '99+' : count}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={{ fontFamily: fonts.semibold, fontSize: 11, color: ink }}>{meta?.label}</Text>
-            </Pressable>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityLabel={count ? `${meta?.label}, ${count} unread` : meta?.label}
+                accessibilityState={{ selected: on }}
+                onPress={() => {
+                  tap();
+                  const event = emitter.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!on && !event.defaultPrevented) navigateToTab(route.key);
+                }}
+                onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 1,
+                }}
+              >
+                <View>
+                  <Ionicons name={on ? meta?.on : meta?.off} size={23} color={ink} />
+                  {count ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -10,
+                        minWidth: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        paddingHorizontal: 4,
+                        backgroundColor: colors.danger,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: '#26070a' }}>
+                        {count > 99 ? '99+' : count}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={{ fontFamily: fonts.semibold, fontSize: 11, color: ink }}>{meta?.label}</Text>
+              </Pressable>
+            </Mark>
           );
         })}
       </View>

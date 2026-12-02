@@ -1,53 +1,74 @@
+import { titleFor } from '@hexhold/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { View } from 'react-native';
 import { api } from '../../src/api/client';
 import { minutes } from '../../src/lib/format';
 import { useSession } from '../../src/state/session';
 import { colors } from '../../src/theme';
-import { Card, Columns, Initial, ListRow, Row, Screen, Section, Stat, T, presentSheet } from '../../src/ui';
+import {
+  Button,
+  Card,
+  CardSkeleton,
+  Columns,
+  ListRow,
+  ProfileHero,
+  Row,
+  Screen,
+  Section,
+  Stat,
+  T,
+  presentSheet,
+} from '../../src/ui';
 import { EditProfileSheet } from '../../src/ui/EditProfile';
 
 export default function Me() {
   const me = useSession((s) => s.me);
   const focus = useQuery({ queryKey: ['focus'], queryFn: api.focus });
   const stats = focus.data?.stats;
+  const profile = useQuery({
+    queryKey: ['player', me?.gameId],
+    queryFn: () => api.player(me?.gameId ?? ''),
+    enabled: !!me,
+  });
   if (!me) return null;
   return (
     <Screen tabs onRefresh={() => void focus.refetch()} refreshing={focus.isRefetching && !focus.isPending}>
-      <Card>
-        <Row style={{ gap: 16 }}>
-          <Initial name={me.name} color={me.color} size={68} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="title" numberOfLines={1}>
-              {me.name}
-            </T>
-            <T v="small" selectable>
-              {me.gameId}
-            </T>
-            {me.profile.motto ? (
-              <T v="small" numberOfLines={1} style={{ fontStyle: 'italic' }}>
-                “{me.profile.motto}”
-              </T>
-            ) : null}
-          </View>
-        </Row>
-        {stats ? (
+      <ProfileHero
+        name={me.name}
+        color={me.color}
+        avatar={me.avatar}
+        subtitle={
+          profile.data
+            ? `Level ${profile.data.level}, ${titleFor(profile.data.level)}. ${me.gameId}`
+            : me.gameId
+        }
+        motto={me.profile.motto}
+      >
+        <Button
+          label="Edit"
+          variant="secondary"
+          icon="create"
+          onPress={() => presentSheet('Edit profile', EditProfileSheet)}
+          style={{ minHeight: 40 }}
+        />
+      </ProfileHero>
+      {stats ? (
+        <Card>
           <Row>
             <Stat value={stats.streak} label="day streak" tint={colors.gold} />
             <Stat value={minutes(stats.weekMinutes)} label="this week" />
             <Stat value={stats.sessions} label="sessions" />
           </Row>
-        ) : null}
-        {stats ? (
           <T v="small">
             Trust:{' '}
             {stats.trust.score === null
               ? 'shows after a few sessions'
               : `${Math.round(stats.trust.score)}, ${stats.trust.label}`}
           </T>
-        ) : null}
-      </Card>
+        </Card>
+      ) : focus.isPending ? (
+        <CardSkeleton lines={2} />
+      ) : null}
 
       <Columns
         left=<Section title="You">

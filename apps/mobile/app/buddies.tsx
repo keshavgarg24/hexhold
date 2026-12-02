@@ -11,7 +11,6 @@ import {
   Empty,
   Field,
   Header,
-  Initial,
   ListRow,
   ListSkeleton,
   Load,
@@ -21,6 +20,7 @@ import {
   T,
   toast,
 } from '../src/ui';
+import { Avatar } from '../src/ui/Avatar';
 
 const state: Record<Buddy['state'], string> = {
   paired: 'Paired',
@@ -81,7 +81,7 @@ export default function Buddies() {
       <Load query={query} skeleton={<ListSkeleton rows={3} />}>
         {(buddies) =>
           buddies.length === 0 ? (
-            <Empty title="No buddies yet" icon="people-circle-outline">
+            <Empty title="No buddies yet" pip="wave">
               Working next to someone makes it easier to start and to keep going.
             </Empty>
           ) : (
@@ -90,7 +90,7 @@ export default function Buddies() {
                 {buddies.map((b) => (
                   <ListRow
                     key={b.gameId}
-                    lead={<Initial name={b.name} color={b.color} />}
+                    lead={<Avatar avatar={b.avatar} size={40} />}
                     title={b.name}
                     detail={
                       b.state === 'paired'

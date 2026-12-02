@@ -12,7 +12,7 @@ export default function Recovery() {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   if (!account) return <Redirect href="/(tabs)/focus" />;
-  const text = `Hexhold\nGame ID: ${account.gameId}\nRecovery key: ${account.recoveryKey}`;
+  const text = `holdyour.space\nGame ID: ${account.gameId}\nRecovery key: ${account.recoveryKey}`;
 
   return (
     <Screen

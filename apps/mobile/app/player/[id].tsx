@@ -1,4 +1,4 @@
-import { REPORT_REASONS } from '@hexhold/shared';
+import { REPORT_REASONS, titleFor } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -14,8 +14,8 @@ import {
   Chip,
   Field,
   Header,
-  Initial,
   Load,
+  ProfileHero,
   Row,
   Screen,
   Section,
@@ -94,23 +94,14 @@ export default function Player() {
       <Load query={query} skeleton={<CardSkeleton lines={5} />}>
         {(p) => (
           <>
+            <ProfileHero
+              name={p.name}
+              color={p.color}
+              avatar={p.avatar}
+              subtitle={`Level ${p.level}, ${titleFor(p.level)}${p.online ? '. Online now' : ''}${p.profile.pronouns ? `. ${p.profile.pronouns}` : ''}`}
+              motto={p.profile.motto || p.motto}
+            />
             <Card>
-              <Row style={{ gap: 16 }}>
-                <Initial name={p.name} color={p.color} size={72} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T v="display" numberOfLines={1}>
-                    {p.name}
-                  </T>
-                  <T v="small">
-                    Level {p.level}
-                    {p.online ? ', online now' : ''}
-                    {p.profile.pronouns ? `, ${p.profile.pronouns}` : ''}
-                  </T>
-                </View>
-              </Row>
-              {p.profile.motto || p.motto ? (
-                <T style={{ fontStyle: 'italic' }}>“{p.profile.motto || p.motto}”</T>
-              ) : null}
               {p.profile.about ? <T>{p.profile.about}</T> : null}
               <Row>
                 <Stat value={p.followers} label="followers" />

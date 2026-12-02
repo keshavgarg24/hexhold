@@ -42,6 +42,8 @@ export class ApiError extends Error {
 let token: string | null = null;
 let onExpired: () => void = () => {};
 
+export const currentToken = () => token;
+
 /** The session store tells the client which token to send, and what to do when the server refuses it. */
 export function useToken(next: string | null, expired: () => void) {
   token = next;

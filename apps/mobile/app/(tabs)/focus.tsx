@@ -3,12 +3,12 @@ import type { Task } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ApiError, api } from '../../src/api/client';
 import { PUBLIC_ROOM_ID } from '../../src/config';
 import { minutes as showMinutes } from '../../src/lib/format';
 import { useSession } from '../../src/state/session';
-import { TOUCH, colors, fonts } from '../../src/theme';
+import { TOUCH, colors, fonts, radius, space } from '../../src/theme';
 import {
   Button,
   Card,
@@ -17,11 +17,12 @@ import {
   Columns,
   Empty,
   Field,
-  Initial,
+  HexField,
   ListRow,
   Load,
-  Meter,
   Notice,
+  Pip,
+  Ring,
   Row,
   Screen,
   Section,
@@ -31,6 +32,8 @@ import {
   toast,
 } from '../../src/ui';
 import type { SheetProps } from '../../src/ui';
+import { Avatar } from '../../src/ui/Avatar';
+import { useTourTarget } from '../../src/ui/useTourTarget';
 
 const LENGTHS = [15, 25, 50, 90];
 
@@ -147,7 +150,20 @@ function TaskSheet({ close }: SheetProps) {
   );
 }
 
+const styles = StyleSheet.create({
+  hero: {
+    backgroundColor: colors.panel,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.rim,
+    padding: space.lg,
+    gap: space.lg,
+    overflow: 'hidden',
+  },
+});
+
 export default function FocusHome() {
+  const startMark = useTourTarget('start');
   const client = useQueryClient();
   const me = useSession((s) => s.me);
   const overview = useQuery({ queryKey: ['focus'], queryFn: api.focus, refetchInterval: 20_000 });
@@ -179,7 +195,7 @@ export default function FocusHome() {
             accessibilityLabel="Your profile"
             onPress={() => router.push('/(tabs)/me')}
           >
-            <Initial name={me.name} color={me.color} size={44} />
+            <Avatar avatar={me.avatar} size={46} />
           </Pressable>
         ) : null}
       </Row>
@@ -201,46 +217,62 @@ export default function FocusHome() {
             <Columns
               left={
                 <>
-                  <Card>
-                    <Row style={{ justifyContent: 'space-between' }}>
-                      <T v="label">Today</T>
-                      <T v="small">
-                        {showMinutes(data.stats.todayMinutes)} of {showMinutes(data.stats.dailyGoal)}
-                      </T>
-                    </Row>
-                    <Meter value={data.stats.todayMinutes} max={data.stats.dailyGoal} />
-                    <Row>
-                      <Stat value={data.stats.streak} label="day streak" tint={colors.gold} />
-                      <Stat value={showMinutes(data.stats.weekMinutes)} label="this week" />
-                      <Stat value={data.stats.sessions} label="sessions" />
-                    </Row>
-                  </Card>
-
-                  {running ? (
-                    <Card style={{ borderColor: colors.gold, borderWidth: 2 }}>
-                      <T v="label">Session running</T>
-                      <T v="title">{data.current?.goal}</T>
-                      <Button
-                        label="Open the timer"
-                        icon="timer"
-                        onPress={() => router.push('/focus/running')}
-                      />
-                    </Card>
-                  ) : (
-                    <Card>
-                      <T v="title">Ready when you are</T>
-                      <T v="small">Pick one goal, set a length, and the map rests while you work.</T>
-                      <Button
-                        label="Start a session"
-                        icon="play"
-                        onPress={() =>
-                          presentSheet('Start a session', (props) => (
-                            <StartSheet {...props} tasks={data.tasks} />
-                          ))
+                  <View style={styles.hero}>
+                    <HexField width="100%" height={230} size={24} opacity={0.35} />
+                    <Row style={{ gap: 16 }}>
+                      <Ring
+                        share={data.stats.dailyGoal ? data.stats.todayMinutes / data.stats.dailyGoal : 0}
+                        size={108}
+                        stroke={10}
+                      >
+                        <T v="title">{showMinutes(data.stats.todayMinutes)}</T>
+                        <T v="small">of {showMinutes(data.stats.dailyGoal)}</T>
+                      </Ring>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <T v="heading">
+                          {data.stats.streak > 0
+                            ? `${data.stats.streak} day streak`
+                            : 'Start your streak today'}
+                        </T>
+                        <T v="small">
+                          {showMinutes(data.stats.weekMinutes)} this week, {data.stats.sessions} sessions in
+                          all
+                        </T>
+                      </View>
+                      <Pip
+                        mood={
+                          running
+                            ? 'focus'
+                            : data.stats.todayMinutes >= data.stats.dailyGoal
+                              ? 'cheer'
+                              : 'hello'
                         }
+                        size={64}
                       />
-                    </Card>
-                  )}
+                    </Row>
+                    {running ? (
+                      <>
+                        <T v="small">Session running: {data.current?.goal}</T>
+                        <Button
+                          label="Open the timer"
+                          icon="timer"
+                          onPress={() => router.push('/focus/running')}
+                        />
+                      </>
+                    ) : (
+                      <View ref={startMark} collapsable={false}>
+                        <Button
+                          label="Start a session"
+                          icon="play"
+                          onPress={() =>
+                            presentSheet('Start a session', (props) => (
+                              <StartSheet {...props} tasks={data.tasks} />
+                            ))
+                          }
+                        />
+                      </View>
+                    )}
+                  </View>
 
                   <Card style={{ padding: 4 }}>
                     <ListRow
@@ -272,7 +304,7 @@ export default function FocusHome() {
                 >
                   <Card style={{ gap: 0, paddingVertical: 8 }}>
                     {open.length === 0 && done.length === 0 ? (
-                      <Empty title="Nothing planned" icon="checkbox-outline">
+                      <Empty title="Nothing planned" pip="think">
                         Add the things you want to get done, then pick one when you start a session.
                       </Empty>
                     ) : null}

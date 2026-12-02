@@ -14,7 +14,6 @@ import {
   Empty,
   Header,
   IconButton,
-  Initial,
   ListSkeleton,
   Notice,
   Row,
@@ -24,6 +23,7 @@ import {
   toast,
 } from '../../src/ui';
 import type { SheetProps } from '../../src/ui';
+import { Avatar } from '../../src/ui/Avatar';
 
 function ActionsSheet({
   message,
@@ -220,7 +220,7 @@ export default function Conversation() {
           accessibilityLabel={`${item.author.name}’s profile`}
           onPress={() => router.push({ pathname: '/player/[id]', params: { id: item.author.gameId } })}
         >
-          <Initial name={item.author.name} color={item.author.color} size={34} />
+          <Avatar avatar={item.author.avatar} size={36} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -313,7 +313,7 @@ export default function Conversation() {
             contentContainerStyle={{ padding: space.lg, flexGrow: 1 }}
             ListEmptyComponent={
               <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
-                <Empty title="No messages yet" icon="chatbubble-outline">
+                <Empty title="No messages yet" pip="hello">
                   Say hello and start the conversation.
                 </Empty>
               </View>
