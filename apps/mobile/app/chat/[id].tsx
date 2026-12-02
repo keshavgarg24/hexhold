@@ -1,22 +1,164 @@
-import type { ChatMessage } from '@hexhold/shared';
+import { CHAT_REACTIONS, type ChatMessage, REPORT_REASONS } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { ApiError, api } from '../../src/api/client';
 import { ago } from '../../src/lib/format';
+import { useLayout } from '../../src/lib/layout';
 import { useSession } from '../../src/state/session';
-import { colors, radius, space } from '../../src/theme';
-import { Button, Field, Initial, Notice, T } from '../../src/ui';
+import { TOUCH, colors, fonts, radius, space } from '../../src/theme';
+import {
+  Button,
+  Chip,
+  Empty,
+  Header,
+  IconButton,
+  Initial,
+  ListSkeleton,
+  Notice,
+  Row,
+  T,
+  ask,
+  presentSheet,
+  toast,
+} from '../../src/ui';
+import type { SheetProps } from '../../src/ui';
+
+function ActionsSheet({
+  message,
+  mine,
+  canModerate,
+  onReply,
+  onChanged,
+  close,
+}: SheetProps & {
+  message: ChatMessage;
+  mine: boolean;
+  canModerate: boolean;
+  onReply: () => void;
+  onChanged: () => void;
+}) {
+  const me = useSession((s) => s.me);
+  const react = async (reaction: (typeof CHAT_REACTIONS)[number]) => {
+    const on = !(message.reactions[reaction] ?? []).includes(me?.gameId ?? '');
+    try {
+      await api.chatReact(message.id, reaction, on);
+      onChanged();
+      close();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Could not react.', 'bad');
+    }
+  };
+  return (
+    <>
+      <Row style={{ flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        {CHAT_REACTIONS.map((r) => (
+          <Pressable
+            key={r}
+            accessibilityRole="button"
+            accessibilityLabel={`React ${r}`}
+            onPress={() => void react(r)}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: colors.raised,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <T style={{ fontSize: 24, lineHeight: 30 }}>{r}</T>
+          </Pressable>
+        ))}
+      </Row>
+      <Button
+        label="Reply"
+        variant="secondary"
+        icon="return-down-back"
+        onPress={() => {
+          onReply();
+          close();
+        }}
+      />
+      <Button
+        label="View profile"
+        variant="secondary"
+        icon="person"
+        onPress={() => {
+          close();
+          router.push({ pathname: '/player/[id]', params: { id: message.author.gameId } });
+        }}
+      />
+      {mine || canModerate ? (
+        <Button
+          label="Remove message"
+          variant="danger"
+          icon="trash"
+          onPress={async () => {
+            close();
+            if (
+              await ask({
+                title: 'Remove this message?',
+                body: 'It will disappear for everyone.',
+                action: 'Remove',
+                danger: true,
+              })
+            ) {
+              try {
+                await api.chatRemove(message.id);
+                onChanged();
+              } catch (e) {
+                toast(e instanceof ApiError ? e.message : 'Could not remove it.', 'bad');
+              }
+            }
+          }}
+        />
+      ) : (
+        <Button
+          label="Report message"
+          variant="ghost"
+          icon="flag"
+          onPress={() => {
+            close();
+            presentSheet('Report this message', (props) => <ReportSheet {...props} id={message.id} />);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ReportSheet({ id, close }: SheetProps & { id: number }) {
+  const send = useMutation({
+    mutationFn: (reason: string) => api.chatReport(id, reason),
+    onSuccess: () => {
+      toast('Thanks. A person will look at it.', 'good');
+      close();
+    },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not send the report.', 'bad'),
+  });
+  return (
+    <Row style={{ flexWrap: 'wrap' }}>
+      {(Object.keys(REPORT_REASONS) as (keyof typeof REPORT_REASONS)[]).map((key) => (
+        <Chip key={key} label={REPORT_REASONS[key]} onPress={() => send.mutate(key)} />
+      ))}
+    </Row>
+  );
+}
 
 export default function Conversation() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const channel = decodeURIComponent(String(id));
   const client = useQueryClient();
+  const { insets } = useLayout();
   const me = useSession((s) => s.me);
   const [draft, setDraft] = useState('');
-  const [error, setError] = useState('');
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [older, setOlder] = useState<ChatMessage[]>([]);
+  const [more, setMore] = useState<boolean | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
   const page = useQuery({
     queryKey: ['chat', channel],
     queryFn: () => api.chatPage(channel),
@@ -25,9 +167,14 @@ export default function Conversation() {
   const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels });
   const title = channels.data?.find((c) => c.id === channel)?.name ?? 'Chat';
   const refusal = page.data?.refusal ?? null;
-  const messages = page.data?.messages ?? [];
+  const latest = page.data?.messages ?? [];
+  const messages = useMemo(() => {
+    const seen = new Set(latest.map((m) => m.id));
+    return [...older.filter((m) => !seen.has(m.id)), ...latest];
+  }, [older, latest]);
+  const hasMore = more ?? page.data?.more ?? false;
 
-  const newest = messages.at(-1)?.id;
+  const newest = latest.at(-1)?.id;
   useEffect(() => {
     if (newest)
       void api
@@ -37,87 +184,208 @@ export default function Conversation() {
   }, [newest, channel, client]);
 
   const send = useMutation({
-    mutationFn: () => api.chatPost(channel, draft.trim(), null),
+    mutationFn: () => api.chatPost(channel, draft.trim(), replyTo?.id ?? null),
     onSuccess: () => {
       setDraft('');
+      setReplyTo(null);
       return client.invalidateQueries({ queryKey: ['chat', channel] });
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : 'Could not send.'),
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not send that.', 'bad'),
   });
+
+  async function loadOlder() {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const result = await api.chatPage(channel, first.id);
+      setOlder((current) => [...result.messages, ...current]);
+      setMore(result.more);
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Could not load earlier messages.', 'bad');
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  const refresh = () => client.invalidateQueries({ queryKey: ['chat', channel] });
 
   const render = ({ item }: { item: ChatMessage }) => {
     const mineMessage = item.author.gameId === me?.gameId;
+    const gone = item.removed || item.hidden;
     return (
       <View style={{ flexDirection: mineMessage ? 'row-reverse' : 'row', gap: space.sm, paddingVertical: 4 }}>
-        <Initial name={item.author.name} color={item.author.color} size={32} />
-        <View
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.author.name}’s profile`}
+          onPress={() => router.push({ pathname: '/player/[id]', params: { id: item.author.gameId } })}
+        >
+          <Initial name={item.author.name} color={item.author.color} size={34} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Message from ${item.author.name}. Opens actions.`}
+          disabled={gone}
+          onPress={() =>
+            presentSheet('Message', (props) => (
+              <ActionsSheet
+                {...props}
+                message={item}
+                mine={mineMessage}
+                canModerate={!!page.data?.canModerate}
+                onReply={() => setReplyTo(item)}
+                onChanged={() => void refresh()}
+              />
+            ))
+          }
           style={{
             maxWidth: '78%',
             backgroundColor: mineMessage ? colors.raised : colors.panel,
-            borderRadius: radius.md,
+            borderRadius: radius.lg,
             padding: space.md,
-            gap: 2,
+            gap: 3,
+            opacity: gone ? 0.6 : 1,
           }}
         >
           <T v="label">
-            {item.author.name} <T v="small">{ago(item.at)}</T>
+            {item.author.name}
+            {item.role ? `, ${item.role}` : ''} <T v="small">{ago(item.at)}</T>
           </T>
-          <T>
+          {item.replyTo ? (
+            <View style={{ borderLeftWidth: 3, borderLeftColor: colors.gold, paddingLeft: 8 }}>
+              <T v="small" numberOfLines={2}>
+                {item.replyTo.name}: {item.replyTo.excerpt}
+              </T>
+            </View>
+          ) : null}
+          <T style={gone ? { fontStyle: 'italic' } : undefined}>
             {item.removed
               ? 'This message was removed.'
               : item.hidden
                 ? 'Hidden after reports, waiting for a moderator.'
                 : item.body}
           </T>
-        </View>
+          {item.editedAt ? (
+            <T v="small" style={{ fontSize: 11 }}>
+              edited
+            </T>
+          ) : null}
+          {Object.keys(item.reactions).length ? (
+            <Row style={{ flexWrap: 'wrap', gap: 4 }}>
+              {CHAT_REACTIONS.filter((r) => item.reactions[r]?.length).map((r) => (
+                <View
+                  key={r}
+                  style={{
+                    backgroundColor: colors.field,
+                    borderRadius: 12,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                  }}
+                >
+                  <T v="small">
+                    {r} {item.reactions[r]?.length}
+                  </T>
+                </View>
+              ))}
+            </Row>
+          ) : null}
+        </Pressable>
       </View>
     );
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.deep }} edges={['top', 'bottom']}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title,
-          headerStyle: { backgroundColor: colors.panel },
-          headerTintColor: colors.bone,
-          headerTitleStyle: { fontFamily: 'Figtree_700Bold' },
-        }}
-      />
+    <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top }}>
+      <Header title={title} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <FlatList
-          data={[...messages].reverse()}
-          inverted
-          keyExtractor={(m) => String(m.id)}
-          renderItem={render}
-          contentContainerStyle={{ padding: space.lg }}
-          ListEmptyComponent={
-            <T v="small" style={{ textAlign: 'center', transform: [{ scaleY: -1 }] }}>
-              No messages yet. Say hello.
-            </T>
-          }
-        />
-        {error ? <Notice tone="bad">{error}</Notice> : null}
-        <View style={{ padding: space.md, gap: space.sm, backgroundColor: colors.panel }}>
-          {refusal ? (
-            <T v="small">{refusal}</T>
-          ) : (
-            <>
-              <Field label="Message" value={draft} onChangeText={setDraft} maxLength={500} multiline />
-              <Button
-                label="Send"
-                onPress={() => {
-                  setError('');
-                  send.mutate();
+        {page.isPending ? (
+          <View style={{ padding: space.lg }}>
+            <ListSkeleton rows={6} />
+          </View>
+        ) : page.isError && !latest.length ? (
+          <Notice tone="bad">Could not load this conversation. Pull back and try again.</Notice>
+        ) : (
+          <FlatList
+            data={[...messages].reverse()}
+            inverted
+            keyExtractor={(m) => String(m.id)}
+            renderItem={render}
+            contentContainerStyle={{ padding: space.lg, flexGrow: 1 }}
+            ListEmptyComponent={
+              <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
+                <Empty title="No messages yet" icon="chatbubble-outline">
+                  Say hello and start the conversation.
+                </Empty>
+              </View>
+            }
+            ListFooterComponent={
+              hasMore ? (
+                <Button
+                  label="Load earlier messages"
+                  variant="ghost"
+                  loading={loadingOlder}
+                  onPress={() => void loadOlder()}
+                />
+              ) : undefined
+            }
+          />
+        )}
+        {refusal ? (
+          <View style={{ padding: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) }}>
+            <Notice>{refusal}</Notice>
+          </View>
+        ) : (
+          <View
+            style={{
+              backgroundColor: colors.panel,
+              paddingBottom: Math.max(insets.bottom, space.md),
+              borderTopWidth: 1,
+              borderTopColor: colors.rim,
+            }}
+          >
+            {replyTo ? (
+              <Row style={{ padding: space.md, paddingBottom: 0 }}>
+                <T v="small" numberOfLines={1} style={{ flex: 1 }}>
+                  Replying to {replyTo.author.name}: {replyTo.body}
+                </T>
+                <IconButton icon="close" label="Cancel reply" onPress={() => setReplyTo(null)} />
+              </Row>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: space.sm, padding: space.md, alignItems: 'flex-end' }}>
+              <TextInput
+                accessibilityLabel="Message"
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Write a message"
+                placeholderTextColor={colors.rim}
+                selectionColor={colors.gold}
+                multiline
+                maxLength={500}
+                style={{
+                  flex: 1,
+                  maxHeight: 120,
+                  minHeight: TOUCH,
+                  backgroundColor: colors.field,
+                  borderRadius: radius.lg,
+                  borderWidth: 2,
+                  borderColor: colors.rim,
+                  paddingHorizontal: space.md,
+                  paddingTop: 12,
+                  color: colors.bone,
+                  fontFamily: fonts.body,
+                  fontSize: 16,
                 }}
-                loading={send.isPending}
-                disabled={!draft.trim()}
               />
-            </>
-          )}
-        </View>
+              <IconButton
+                icon="send"
+                label="Send message"
+                tint={draft.trim() ? colors.gold : colors.rim}
+                onPress={() => draft.trim() && !send.isPending && send.mutate()}
+              />
+            </View>
+          </View>
+        )}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

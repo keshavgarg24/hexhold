@@ -240,3 +240,15 @@ test('optional settings left blank are treated as not set', () => {
   assert.equal(blank.DATABASE_URL, undefined);
   assert.equal(blank.SIGNUP_WORK_BITS, undefined);
 });
+
+test('suspending an account stops its phone notifications', async () => {
+  const bad = await person('Pushed');
+  await call('PUT', '/devices', {
+    token: bad.token,
+    body: { token: 'ExponentPushToken[suspendedsuspended00000]', platform: 'ios' },
+  });
+  const devices = () => count('push_devices WHERE account_id = $1', [idOf(bad)]);
+  assert.equal(await devices(), 1);
+  await call('POST', `/ops/players/${bad.gameId}/suspend`, { token: OPS, body: { reason: 'abuse' } });
+  assert.equal(await devices(), 0);
+});

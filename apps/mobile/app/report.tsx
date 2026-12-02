@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError, api } from '../src/api/client';
 import { TOUCH, colors } from '../src/theme';
-import { Button, Chip, Field, Notice, Row, Screen, T } from '../src/ui';
+import { Button, CheckRow, Chip, Field, Header, Notice, Row, Screen, T } from '../src/ui';
 
 export default function Report() {
   const [reason, setReason] = useState<SupportReason>('problem');
@@ -37,7 +37,10 @@ export default function Report() {
 
   if (state === 'sent') {
     return (
-      <Screen footer={<Button label="Close" onPress={() => router.back()} />}>
+      <Screen
+        header={<Header title="Report" />}
+        footer={<Button label="Close" onPress={() => router.back()} />}
+      >
         <T v="display">Thank you</T>
         <T>Your report is saved. We will write to {email.trim()} if we need to.</T>
       </Screen>
@@ -45,7 +48,7 @@ export default function Report() {
   }
   return (
     <Screen
-      edges={['top', 'bottom']}
+      header={<Header title="Report a problem" />}
       footer={
         <Button
           label="Send"
@@ -55,7 +58,6 @@ export default function Report() {
         />
       }
     >
-      <T v="display">Report a problem</T>
       <Row style={{ flexWrap: 'wrap' }}>
         {(Object.keys(SUPPORT_REASONS) as SupportReason[]).map((r) => (
           <Chip key={r} label={SUPPORT_REASONS[r]} selected={reason === r} onPress={() => setReason(r)} />
@@ -78,26 +80,11 @@ export default function Report() {
         maxLength={SUPPORT_MESSAGE_MAX}
         style={{ minHeight: 120, textAlignVertical: 'top', paddingTop: 12 }}
       />
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: consent }}
-        onPress={() => setConsent(!consent)}
-        style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: TOUCH }}
-      >
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 7,
-            borderWidth: 2,
-            borderColor: colors.gold,
-            backgroundColor: consent ? colors.gold : 'transparent',
-          }}
-        />
+      <CheckRow checked={consent} onChange={setConsent}>
         <T v="small" style={{ flex: 1, color: colors.bone }}>
           You may email me about this.
         </T>
-      </Pressable>
+      </CheckRow>
       {error ? <Notice tone="bad">{error}</Notice> : null}
     </Screen>
   );

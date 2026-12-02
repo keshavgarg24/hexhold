@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { useSession } from '../src/state/session';
 import { TOUCH, colors } from '../src/theme';
-import { Button, Card, Screen, T } from '../src/ui';
+import { Button, Card, CheckRow, Screen, T } from '../src/ui';
 
 /** Shown once. The key is stored only as a one-way hash on the server, so it cannot be shown again. */
 export default function Recovery() {
@@ -57,24 +57,9 @@ export default function Recovery() {
           onPress={() => Share.share({ message: text })}
         />
       </View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: saved }}
-        onPress={() => setSaved(!saved)}
-        style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: TOUCH }}
-      >
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 7,
-            borderWidth: 2,
-            borderColor: colors.gold,
-            backgroundColor: saved ? colors.gold : 'transparent',
-          }}
-        />
+      <CheckRow checked={saved} onChange={setSaved}>
         <T style={{ flex: 1 }}>I have saved my recovery key</T>
-      </Pressable>
+      </CheckRow>
     </Screen>
   );
 }

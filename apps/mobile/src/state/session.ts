@@ -1,6 +1,7 @@
 import type { Account, Me } from '@hexhold/shared';
 import { create } from 'zustand';
 import { ApiError, api, useToken } from '../api/client';
+import { disablePush } from '../lib/push';
 import { storage } from '../lib/storage';
 
 const KEY = 'hexhold.session';
@@ -54,6 +55,8 @@ export const useSession = create<Session>((set, get) => {
       set({ me: await api.me() });
     },
     async signOut() {
+      // Stop notifications for this account while the token still works.
+      await disablePush().catch(() => {});
       useToken(null, () => {});
       await save(null);
       set({ status: 'out', me: null, pending: null });

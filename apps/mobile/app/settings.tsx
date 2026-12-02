@@ -1,47 +1,124 @@
-import { Stack, router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { BANNER_COLORS } from '@hexhold/shared';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { ApiError, api } from '../src/api/client';
-import { API_URL, APP_VERSION } from '../src/config';
+import { APP_VERSION } from '../src/config';
+import { downloadWorld, offlineState, removeWorld } from '../src/lib/offlineMap';
 import { disablePush, enablePush, pushAvailable, pushEnabled } from '../src/lib/push';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
-import { Button, Card, Field, ListRow, Notice, Screen, T } from '../src/ui';
+import {
+  Button,
+  Card,
+  Field,
+  Header,
+  ListRow,
+  Notice,
+  Row,
+  Screen,
+  Section,
+  T,
+  Toggle,
+  ask,
+  presentSheet,
+  toast,
+} from '../src/ui';
+import type { SheetProps } from '../src/ui';
+
+function EraseSheet({ close }: SheetProps) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function erase() {
+    setBusy(true);
+    setError('');
+    try {
+      await api.eraseMe(key.trim());
+      close();
+      await useSession.getState().signOut();
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Could not delete the account.');
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <T>
+        Your land, focus history, messages and every room you run are deleted for good. This cannot be undone.
+      </T>
+      <Field
+        label="Type your recovery key to confirm"
+        value={key}
+        onChangeText={setKey}
+        secureTextEntry
+        autoCapitalize="characters"
+        autoCorrect={false}
+        error={error}
+      />
+      <Button
+        label="Delete my account"
+        variant="danger"
+        icon="trash"
+        loading={busy}
+        disabled={!key.trim()}
+        onPress={() => void erase()}
+      />
+      <Button label="Keep my account" variant="ghost" onPress={close} />
+    </>
+  );
+}
 
 export default function Settings() {
   const me = useSession((s) => s.me);
   const [push, setPush] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
-  const [erasing, setErasing] = useState(false);
-  const [key, setKey] = useState('');
+  const [offline, setOffline] = useState<'none' | 'ready' | number>('none');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void pushEnabled().then(setPush);
+    void offlineState().then(setOffline);
   }, []);
 
-  async function togglePush() {
+  async function togglePush(next: boolean) {
+    setBusy(true);
     try {
-      if (push) {
+      if (!next) {
         await disablePush();
         setPush(false);
-      } else {
-        const result = await enablePush();
-        if (result === 'on') setPush(true);
-        else
-          setMessage({
-            tone: 'bad',
-            text:
-              result === 'denied'
-                ? 'Notifications are turned off for Hexhold in your phone’s settings.'
-                : 'Notifications are not set up in this build of the app yet.',
-          });
+        return;
       }
+      const result = await enablePush();
+      if (result === 'on') setPush(true);
+      else
+        toast(
+          result === 'denied'
+            ? 'Notifications are off for Hexhold in your phone’s settings.'
+            : 'Notifications are not set up in this build yet.',
+          'bad',
+        );
     } catch (failure) {
-      setMessage({
-        tone: 'bad',
-        text: failure instanceof ApiError ? failure.message : 'Could not change notifications.',
-      });
+      toast(failure instanceof ApiError ? failure.message : 'Could not change notifications.', 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleOffline() {
+    if (offline === 'ready') {
+      await removeWorld();
+      setOffline('none');
+      return;
+    }
+    if (typeof offline === 'number') return;
+    try {
+      setOffline(0);
+      await downloadWorld(setOffline);
+      setOffline('ready');
+      toast('World map saved on this phone', 'good');
+    } catch {
+      setOffline('none');
+      toast('The download did not finish. Check your connection and try again.', 'bad');
     }
   }
 
@@ -52,115 +129,142 @@ export default function Settings() {
         message: JSON.stringify(await api.exportMyData(), null, 2),
       });
     } catch (failure) {
-      setMessage({
-        tone: 'bad',
-        text: failure instanceof ApiError ? failure.message : 'Could not prepare your data.',
-      });
+      toast(failure instanceof ApiError ? failure.message : 'Could not prepare your data.', 'bad');
     }
   }
 
-  function confirmErase() {
-    Alert.alert(
-      'Delete your account?',
-      'Your land, focus history, messages and every room you run are deleted for good. This cannot be undone.',
-      [
-        { text: 'Keep my account', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.eraseMe(key.trim());
-              await disablePush();
-              await useSession.getState().signOut();
-            } catch (failure) {
-              setMessage({
-                tone: 'bad',
-                text: failure instanceof ApiError ? failure.message : 'Could not delete the account.',
-              });
-            }
-          },
-        },
-      ],
-    );
+  async function newKey() {
+    const yes = await ask({
+      title: 'Get a new recovery key?',
+      body: 'The old key stops working and every other phone is signed out. You will see the new key once.',
+      action: 'Get a new key',
+    });
+    if (!yes) return;
+    try {
+      const account = await api.newRecoveryKey();
+      await useSession.getState().signedUp(account);
+      router.push('/recovery');
+    } catch (failure) {
+      toast(failure instanceof ApiError ? failure.message : 'Could not make a new key.', 'bad');
+    }
+  }
+
+  async function chooseColor(color: string) {
+    try {
+      await api.settings({ color });
+      await useSession.getState().refresh();
+      toast('Colour changed', 'good');
+    } catch (failure) {
+      toast(failure instanceof ApiError ? failure.message : 'Could not change your colour.', 'bad');
+    }
   }
 
   return (
-    <Screen edges={['bottom']}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Settings',
-          headerStyle: { backgroundColor: colors.panel },
-          headerTintColor: colors.bone,
-          headerTitleStyle: { fontFamily: 'Figtree_700Bold' },
+    <Screen header={<Header title="Settings" />}>
+      <Card>
+        <T v="label">Signed in as</T>
+        <T v="title">{me?.name}</T>
+        <T v="small" selectable>
+          {me?.gameId}
+        </T>
+      </Card>
+
+      <Section title="Your colour">
+        <Card>
+          <Row style={{ flexWrap: 'wrap', gap: 12 }}>
+            {BANNER_COLORS.map((color) => (
+              <Pressable
+                key={color}
+                accessibilityRole="button"
+                accessibilityLabel={`Colour ${color}`}
+                accessibilityState={{ selected: me?.color === color }}
+                onPress={() => void chooseColor(color)}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: color,
+                  borderWidth: me?.color === color ? 4 : 0,
+                  borderColor: colors.bone,
+                }}
+              />
+            ))}
+          </Row>
+        </Card>
+      </Section>
+
+      <Section title="Notifications">
+        <Card>
+          <Toggle
+            title="Presence checks and messages"
+            detail="They reach you while the app is closed. A notification never shows what a message says."
+            value={push}
+            disabled={!pushAvailable() || busy}
+            onChange={(next) => void togglePush(next)}
+          />
+          {!pushAvailable() ? <T v="small">Not available in this build.</T> : null}
+        </Card>
+      </Section>
+
+      <Section title="Map">
+        <Card style={{ padding: 4 }}>
+          <ListRow
+            icon={offline === 'ready' ? 'checkmark-circle' : 'cloud-download'}
+            title={offline === 'ready' ? 'World map is saved' : 'Save the world map for offline use'}
+            detail={
+              typeof offline === 'number'
+                ? `Downloading, ${offline}%`
+                : offline === 'ready'
+                  ? 'Touch to remove it from this phone'
+                  : 'A few megabytes. Detail you view is cached as you go.'
+            }
+            onPress={() => void toggleOffline()}
+          />
+        </Card>
+      </Section>
+
+      <Section title="Your data">
+        <Card style={{ padding: 4 }}>
+          <ListRow
+            icon="download"
+            title="Download my data"
+            detail="Everything we hold about you"
+            onPress={() => void takeData()}
+          />
+          <ListRow
+            icon="key"
+            title="Get a new recovery key"
+            detail="Signs you out everywhere else"
+            onPress={() => void newKey()}
+          />
+          <ListRow
+            icon="trash"
+            title="Delete my account"
+            danger
+            onPress={() => presentSheet('Delete your account?', EraseSheet)}
+          />
+        </Card>
+      </Section>
+
+      <Button
+        label="Sign out"
+        variant="secondary"
+        icon="log-out"
+        onPress={async () => {
+          if (
+            await ask({
+              title: 'Sign out?',
+              body: 'You need your game ID and recovery key to get back in.',
+              action: 'Sign out',
+            })
+          ) {
+            await useSession.getState().signOut();
+          }
         }}
       />
-      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
-      <Card>
-        <T v="title">Account</T>
-        <T v="small">
-          Signed in as {me?.name}, {me?.gameId}
-        </T>
-        <Button
-          label="Sign out"
-          variant="secondary"
-          onPress={() =>
-            Alert.alert('Sign out?', 'You need your game ID and recovery key to get back in.', [
-              { text: 'Stay signed in', style: 'cancel' },
-              {
-                text: 'Sign out',
-                onPress: async () => {
-                  await disablePush();
-                  await useSession.getState().signOut();
-                  router.replace('/(auth)/welcome');
-                },
-              },
-            ])
-          }
-        />
-      </Card>
-      <Card>
-        <T v="title">Notifications</T>
-        <T v="small">
-          Presence checks reach you while the app is closed, and so do direct messages. The notification never
-          shows what a message says.
-        </T>
-        <Button
-          label={push ? 'Turn notifications off' : 'Turn notifications on'}
-          variant={push ? 'secondary' : 'primary'}
-          onPress={togglePush}
-          disabled={!pushAvailable()}
-        />
-        {!pushAvailable() ? <T v="small">Not available in this build.</T> : null}
-      </Card>
-      <Card>
-        <T v="title">Your data</T>
-        <Button label="Download my data" variant="secondary" onPress={takeData} />
-        <T v="label">Delete my account</T>
-        <Field
-          label="Type your recovery key to confirm"
-          value={key}
-          onChangeText={setKey}
-          secureTextEntry
-          autoCapitalize="characters"
-          autoCorrect={false}
-        />
-        {erasing || key ? (
-          <Button label="Delete my account" variant="danger" onPress={confirmErase} disabled={!key.trim()} />
-        ) : (
-          <Button label="Delete my account" variant="ghost" onPress={() => setErasing(true)} />
-        )}
-      </Card>
-      <Card style={{ padding: 4 }}>
-        <ListRow title="Privacy notice" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/privacy`)} />
-        <ListRow title="Terms of use" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/terms`)} />
-        <ListRow title="Full guide" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/guide`)} />
-        <ListRow title="Report a problem or abuse" onPress={() => router.push('/report')} />
-      </Card>
-      <T v="small" style={{ textAlign: 'center' }}>
-        Hexhold {APP_VERSION}
-      </T>
+      <View style={{ alignItems: 'center' }}>
+        <T v="small">Hexhold {APP_VERSION}</T>
+      </View>
     </Screen>
   );
 }

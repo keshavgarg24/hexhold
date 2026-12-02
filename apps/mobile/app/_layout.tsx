@@ -6,19 +6,21 @@ import {
   useFonts,
 } from '@expo-google-fonts/figtree';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api } from '../src/api/client';
 import { APP_VERSION } from '../src/config';
+import { useNotificationTaps } from '../src/lib/push';
 import { olderThan } from '../src/lib/version';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
-import { Button, Notice, Screen, T } from '../src/ui';
+import { Notice, Screen, SheetHost, T, ToastHost } from '../src/ui';
+import { Splash } from '../src/ui/Splash';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -28,6 +30,7 @@ function Gate() {
   const status = useSession((s) => s.status);
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, refetchInterval: 60_000 });
   const signedIn = status === 'in';
+  useNotificationTaps((path) => router.push(path as never), signedIn);
 
   if (meta.data && olderThan(APP_VERSION, meta.data.minAppVersion)) {
     return (
@@ -55,7 +58,15 @@ function Gate() {
             name="focus/running"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
           />
+          <Stack.Screen name="tour" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="dm/[id]" />
+          <Stack.Screen name="player/[id]" />
+          <Stack.Screen name="rooms/[id]" />
+          <Stack.Screen name="insights" />
+          <Stack.Screen name="buddies" />
+          <Stack.Screen name="players" />
+          <Stack.Screen name="about" />
           <Stack.Screen name="search" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings" />
           <Stack.Screen name="report" options={{ presentation: 'modal' }} />
@@ -72,6 +83,8 @@ function Gate() {
   );
 }
 
+export { Crash as ErrorBoundary } from '../src/ui/Crash';
+
 export default function Root() {
   const [fontsReady] = useFonts({
     Figtree_400Regular,
@@ -80,21 +93,33 @@ export default function Root() {
     BricolageGrotesque_800ExtraBold,
   });
   const status = useSession((s) => s.status);
+  const [held, setHeld] = useState(true);
 
   useEffect(() => {
     void useSession.getState().start();
+    // The animated splash is held briefly even on a fast start, so it reads as a deliberate opening.
+    const timer = setTimeout(() => setHeld(false), 900);
+    return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (fontsReady && status !== 'loading') void SplashScreen.hideAsync();
-  }, [fontsReady, status]);
+    if (fontsReady) void SplashScreen.hideAsync();
+  }, [fontsReady]);
 
-  if (!fontsReady || status === 'loading') return null;
+  const ready = fontsReady && status !== 'loading' && !held;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.deep }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queries}>
           <StatusBar style="light" />
-          <Gate />
+          {ready ? (
+            <>
+              <Gate />
+              <SheetHost />
+              <ToastHost />
+            </>
+          ) : fontsReady ? (
+            <Splash />
+          ) : null}
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

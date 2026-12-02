@@ -6,7 +6,7 @@ import { ApiError, api } from '../../src/api/client';
 import { API_URL } from '../../src/config';
 import { useSession } from '../../src/state/session';
 import { TOUCH, colors, radius } from '../../src/theme';
-import { Button, Field, Notice, Screen, T } from '../../src/ui';
+import { Button, CheckRow, Field, Header, Notice, Screen, T } from '../../src/ui';
 
 export default function SignUp() {
   const [name, setName] = useState('');
@@ -56,7 +56,10 @@ export default function SignUp() {
   }
 
   return (
-    <Screen footer={<Button label="Create my explorer" onPress={submit} loading={busy} disabled={blocked} />}>
+    <Screen
+      header={<Header title="" />}
+      footer={<Button label="Create my explorer" onPress={submit} loading={busy} disabled={blocked} />}
+    >
       <T v="display">Choose your name</T>
       <Field
         label="Your name, unique to you"
@@ -90,30 +93,11 @@ export default function SignUp() {
           ))}
         </View>
       </View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: agreed }}
-        onPress={() => setAgreed(!agreed)}
-        style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: TOUCH }}
-      >
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 7,
-            borderWidth: 2,
-            borderColor: colors.gold,
-            backgroundColor: agreed ? colors.gold : 'transparent',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {agreed ? <T style={{ color: colors.deep, fontSize: 16, lineHeight: 20 }}>✓</T> : null}
-        </View>
+      <CheckRow checked={agreed} onChange={setAgreed}>
         <T v="small" style={{ flex: 1, color: colors.bone }}>
           I am {MIN_AGE} or older, and I accept the terms and privacy notice.
         </T>
-      </Pressable>
+      </CheckRow>
       <View style={{ flexDirection: 'row', gap: 16 }}>
         <Button
           label="Read the terms"

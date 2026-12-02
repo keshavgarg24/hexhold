@@ -127,10 +127,19 @@ test('sending a push posts to Expo, shows nothing private, and forgets devices E
     );
   }) as unknown as typeof fetch;
   const push = new Push(db, fake);
-  await push.toAccount(id, { title: 'Still focusing?', body: 'Tap to answer.', data: { kind: 'checkin' } });
+  await push.toAccount(id, {
+    title: 'Still focusing?',
+    body: 'Tap to answer.',
+    data: { kind: 'checkin' },
+    channel: 'presence',
+    ttl: 120,
+  });
   assert.deepEqual(sent.map((m) => m.to).sort(), [gone, good].sort());
   assert.equal(sent[0].title, 'Still focusing?');
   assert.equal(sent[0].priority, 'high');
+  assert.equal(sent[0].channelId, 'presence');
+  assert.equal(sent[0].ttl, 120);
+  assert.equal(sent[0].interruptionLevel, 'time-sensitive');
   const left = await db.query<{ token: string }>('SELECT token FROM push_devices WHERE account_id = $1', [
     id,
   ]);
@@ -151,4 +160,28 @@ test('an unreachable push service never breaks the game', async () => {
     throw new Error('network down');
   }) as unknown as typeof fetch;
   await new Push(db, broken).toAccount(id, { title: 't', body: 'b' });
+});
+
+test('replacing the recovery key signs out every device, so their notifications stop too', async () => {
+  const me = await person('Pushy_6');
+  const id = JSON.parse(Buffer.from(me.token.split('.')[1] as string, 'base64url').toString()).sub;
+  await call('PUT', '/devices', {
+    token: me.token,
+    body: { token: 'ExponentPushToken[rotatedrotatedrotated0]', platform: 'ios' },
+  });
+  assert.equal(
+    Number(
+      (await db.query<{ n: number }>('SELECT count(*) AS n FROM push_devices WHERE account_id = $1', [id]))[0]
+        ?.n,
+    ),
+    1,
+  );
+  assert.equal((await call('POST', '/me/recovery-key', { token: me.token })).status, 200);
+  assert.equal(
+    Number(
+      (await db.query<{ n: number }>('SELECT count(*) AS n FROM push_devices WHERE account_id = $1', [id]))[0]
+        ?.n,
+    ),
+    0,
+  );
 });

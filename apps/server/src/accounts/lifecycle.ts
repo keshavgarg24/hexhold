@@ -121,6 +121,7 @@ export class Lifecycle {
         WHERE id = $1`,
       [id, reason],
     );
+    await this.db.query('DELETE FROM push_devices WHERE account_id = $1', [id]);
     for (const engine of this.rooms.loaded()) engine.hub.expel(id, 'This account is suspended.');
   }
 

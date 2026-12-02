@@ -1,81 +1,106 @@
 import { PURPOSES, type RoomSummary } from '@hexhold/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { ApiError, api } from '../../src/api/client';
 import { count } from '../../src/lib/format';
-import { Button, Card, Chip, Empty, Field, ListRow, Notice, Row, Screen, T } from '../../src/ui';
+import { colors } from '../../src/theme';
+import {
+  Button,
+  Card,
+  Empty,
+  Field,
+  ListRow,
+  ListSkeleton,
+  Load,
+  Row,
+  Screen,
+  Segmented,
+  T,
+  presentSheet,
+  toast,
+} from '../../src/ui';
+import { CreateRoomSheet, JoinCodeSheet } from '../../src/ui/RoomSheets';
+
+const detail = (r: RoomSummary) =>
+  `${PURPOSES[r.purpose]?.name ?? 'Room'}, ${count(r.members, 'member')}, ${r.online} online${r.visibility === 'private' ? ', private' : ''}`;
 
 export default function Rooms() {
   const client = useQueryClient();
   const [tab, setTab] = useState<'mine' | 'discover'>('mine');
   const [q, setQ] = useState('');
-  const [code, setCode] = useState('');
-  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
   const mine = useQuery({ queryKey: ['rooms'], queryFn: api.rooms });
   const directory = useQuery({
     queryKey: ['directory', q],
     queryFn: () => api.directory({ q, purpose: '', sort: 'active', page: 0 }),
     enabled: tab === 'discover',
   });
-
-  const detail = (r: RoomSummary) =>
-    `${PURPOSES[r.purpose]?.name ?? 'Room'}, ${count(r.members, 'member')}, ${r.online} online${r.visibility === 'private' ? ', private' : ''}`;
-
-  async function join(run: () => Promise<RoomSummary>) {
-    try {
-      const room = await run();
-      setMessage({
-        tone: 'good',
-        text: room.isMember ? `You joined ${room.name}.` : `Your request to join ${room.name} was sent.`,
-      });
+  const join = useMutation({
+    mutationFn: (room: RoomSummary) => api.joinListed(room.id),
+    onSuccess: (room) => {
+      toast(room.isMember ? `You joined ${room.name}` : `Request sent to ${room.name}`, 'good');
       void client.invalidateQueries({ queryKey: ['rooms'] });
       void client.invalidateQueries({ queryKey: ['directory'] });
-    } catch (failure) {
-      setMessage({
-        tone: 'bad',
-        text: failure instanceof ApiError ? failure.message : 'Could not join. Try again.',
-      });
-    }
-  }
+    },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not join. Try again.', 'bad'),
+  });
+  const open = (r: RoomSummary) => router.push({ pathname: '/rooms/[id]', params: { id: r.id } });
 
   return (
-    <Screen>
+    <Screen
+      tabs
+      onRefresh={() => void (tab === 'mine' ? mine.refetch() : directory.refetch())}
+      refreshing={tab === 'mine' ? mine.isRefetching : directory.isRefetching}
+    >
       <T v="display">Rooms</T>
-      <Row>
-        <Chip label="My rooms" selected={tab === 'mine'} onPress={() => setTab('mine')} />
-        <Chip label="Discover" selected={tab === 'discover'} onPress={() => setTab('discover')} />
-      </Row>
-      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      <Segmented
+        options={[
+          { key: 'mine', label: 'My rooms' },
+          { key: 'discover', label: 'Discover' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'mine' ? (
         <>
-          <Card>
-            <T v="title">Have an invite code?</T>
-            <Field
-              label="8-letter code"
-              value={code}
-              onChangeText={(v) => setCode(v.toUpperCase())}
-              maxLength={8}
-              autoCapitalize="characters"
-              autoCorrect={false}
+          <Row>
+            <Button
+              label="Create"
+              icon="add-circle"
+              onPress={() => presentSheet('Create a room', CreateRoomSheet)}
+              style={{ flex: 1 }}
             />
             <Button
               label="Join with code"
+              icon="key"
               variant="secondary"
-              disabled={code.length < 8}
-              onPress={() => join(() => api.joinRoom(code))}
+              onPress={() => presentSheet('Join with a code', JoinCodeSheet)}
+              style={{ flex: 1 }}
             />
-          </Card>
-          {(mine.data?.mine ?? []).length === 0 && !mine.isLoading ? (
-            <Empty title="No rooms yet">Join one with a code, or find a public room under Discover.</Empty>
-          ) : null}
-          {(mine.data?.mine ?? []).map((r) => (
-            <ListRow key={r.id} title={r.name} detail={detail(r)} />
-          ))}
-          <T v="small">
-            Creating and running rooms, with members, rules, chat controls and history, is planned for the
-            next release of the app. Until then, use the website.
-          </T>
+          </Row>
+          <Load query={mine} skeleton={<ListSkeleton rows={4} />}>
+            {(data) =>
+              data.mine.length === 0 ? (
+                <Empty title="No rooms yet" icon="people-outline">
+                  Create one for your class, team or friends, or find a public room under Discover.
+                </Empty>
+              ) : (
+                <Card style={{ padding: 4 }}>
+                  {data.mine.map((r) => (
+                    <ListRow
+                      key={r.id}
+                      icon="people-circle"
+                      title={r.name}
+                      detail={detail(r)}
+                      onPress={() => open(r)}
+                    />
+                  ))}
+                </Card>
+              )
+            }
+          </Load>
         </>
       ) : (
         <>
@@ -86,27 +111,40 @@ export default function Rooms() {
             maxLength={40}
             returnKeyType="search"
           />
-          {directory.isError ? <Notice tone="bad">Could not load rooms.</Notice> : null}
-          {(directory.data?.rooms ?? []).length === 0 && !directory.isLoading ? (
-            <Empty title="No public rooms found" />
-          ) : null}
-          {(directory.data?.rooms ?? []).map((r) => (
-            <Card key={r.id}>
-              <T v="title">{r.name}</T>
-              <T v="small">{detail(r)}</T>
-              {r.description ? <T>{r.description}</T> : null}
-              {r.isMember ? (
-                <T v="small">You are a member.</T>
+          <Load query={directory} skeleton={<ListSkeleton rows={4} />}>
+            {(data) =>
+              data.rooms.length === 0 ? (
+                <Empty title="No public rooms found" icon="search-outline">
+                  Try a different word, or create the first one.
+                </Empty>
               ) : (
-                <Button
-                  label={r.requested ? 'Request sent' : r.visibility === 'request' ? 'Ask to join' : 'Join'}
-                  variant="secondary"
-                  disabled={r.requested}
-                  onPress={() => join(() => api.joinListed(r.id))}
-                />
-              )}
-            </Card>
-          ))}
+                <View style={{ gap: 12 }}>
+                  {data.rooms.map((r) => (
+                    <Card key={r.id} onPress={() => open(r)} label={r.name}>
+                      <T v="title">{r.name}</T>
+                      <T v="small">{detail(r)}</T>
+                      {r.description ? <T numberOfLines={3}>{r.description}</T> : null}
+                      {r.isMember ? (
+                        <T v="small" style={{ color: colors.good }}>
+                          You are a member
+                        </T>
+                      ) : (
+                        <Button
+                          label={
+                            r.requested ? 'Request sent' : r.visibility === 'request' ? 'Ask to join' : 'Join'
+                          }
+                          variant="secondary"
+                          disabled={r.requested}
+                          loading={join.isPending && join.variables?.id === r.id}
+                          onPress={() => join.mutate(r)}
+                        />
+                      )}
+                    </Card>
+                  ))}
+                </View>
+              )
+            }
+          </Load>
         </>
       )}
     </Screen>

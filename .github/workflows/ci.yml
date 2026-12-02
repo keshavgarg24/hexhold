@@ -22,6 +22,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm check
+      # The phone app's own tests need no map or database.
+      - run: pnpm --filter @hexhold/mobile test
       # Tests and the server need the built map. Run `pnpm test` locally before releasing.
       - run: pnpm --filter @hexhold/web build
       - run: pnpm --filter @hexhold/server build

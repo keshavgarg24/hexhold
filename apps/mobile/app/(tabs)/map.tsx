@@ -4,55 +4,42 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { WORLD_URL } from '../../src/config';
+import { useLayout } from '../../src/lib/layout';
+import { raiseCache, worldStyle } from '../../src/lib/offlineMap';
 import { useMapTarget } from '../../src/state/map';
-import { TOUCH, colors, radius, space } from '../../src/theme';
-import { Notice, T } from '../../src/ui';
-
-/** The painted relief, then rivers. The same pre-built tiles the website uses, so nothing new is made or hosted. */
-const style = {
-  version: 8 as const,
-  sources: {
-    relief: {
-      type: 'raster' as const,
-      tiles: [`${WORLD_URL}/tiles/{z}/{x}/{y}.webp`],
-      tileSize: 256,
-      maxzoom: 6,
-    },
-    rivers: { type: 'geojson' as const, data: `${WORLD_URL}/rivers.geojson` },
-  },
-  layers: [
-    { id: 'sea', type: 'background' as const, paint: { 'background-color': '#0b2234' } },
-    { id: 'relief', type: 'raster' as const, source: 'relief' },
-    {
-      id: 'rivers',
-      type: 'line' as const,
-      source: 'rivers',
-      minzoom: 5,
-      paint: { 'line-color': '#41a0dc', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 10, 2] },
-    },
-  ],
-};
+import { TOUCH, colors, lift, radius, space } from '../../src/theme';
+import { T, toast } from '../../src/ui';
 
 export default function MapTab() {
   const camera = useRef<CameraRef>(null);
+  const { insets, tabClearance, tablet } = useLayout();
   const target = useMapTarget((s) => s.target);
-  const [problem, setProblem] = useState('');
-  const mapStyle = useMemo(() => style as never, []);
+  const [locating, setLocating] = useState(false);
+  const mapStyle = useMemo(() => worldStyle as never, []);
 
   useEffect(() => {
+    void raiseCache();
+  }, []);
+  useEffect(() => {
     if (target)
-      camera.current?.flyTo({ center: [target.lng, target.lat], zoom: target.zoom, duration: 1800 });
+      camera.current?.flyTo({ center: [target.lng, target.lat], zoom: target.zoom, duration: 1400 });
   }, [target]);
 
   async function findMe() {
-    setProblem('');
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted')
-      return setProblem('Allow location in Settings to find yourself. It never leaves your phone.');
-    const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    useMapTarget.getState().flyTo(here.coords.latitude, here.coords.longitude, 11);
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        toast('Allow location in your phone’s settings to find yourself. It never leaves your phone.', 'bad');
+        return;
+      }
+      const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      useMapTarget.getState().flyTo(here.coords.latitude, here.coords.longitude, 11);
+    } catch {
+      toast('Could not find your position. Try again outside, or search for a place.', 'bad');
+    } finally {
+      setLocating(false);
+    }
   }
 
   return (
@@ -60,31 +47,42 @@ export default function MapTab() {
       <MapLibreMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} attribution={false}>
         <Camera ref={camera} initialViewState={{ center: [18, 22], zoom: 1.6 }} minZoom={0.6} maxZoom={14} />
       </MapLibreMap>
-      <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.overlay}>
+
+      <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + space.sm }]}>
         <Pressable
           accessibilityRole="search"
           accessibilityLabel="Search any place"
           onPress={() => router.push('/search')}
-          style={styles.search}
+          style={[styles.search, tablet && { maxWidth: 480 }, lift]}
         >
           <Ionicons name="search" size={20} color={colors.mist} />
-          <T v="small" style={{ flex: 1 }}>
+          <T v="small" style={{ flex: 1, fontSize: 15 }}>
             Search any place
           </T>
         </Pressable>
-        {problem ? <Notice tone="bad">{problem}</Notice> : null}
-      </SafeAreaView>
-      <View style={styles.tools}>
+      </View>
+
+      <View style={[styles.tools, { bottom: tabClearance + space.sm }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Find me on the map"
-          onPress={findMe}
-          style={styles.tool}
+          accessibilityState={{ busy: locating }}
+          onPress={() => void findMe()}
+          style={[styles.tool, lift]}
         >
-          <Ionicons name="locate" size={24} color={colors.bone} />
+          <Ionicons name={locating ? 'hourglass' : 'locate'} size={24} color={colors.bone} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Zoom out to the whole world"
+          onPress={() => useMapTarget.getState().flyTo(22, 18, 1.6)}
+          style={[styles.tool, lift]}
+        >
+          <Ionicons name="earth" size={24} color={colors.bone} />
         </Pressable>
       </View>
-      <T v="small" style={styles.credit}>
+
+      <T v="small" style={[styles.credit, { bottom: tabClearance - space.lg }]}>
         Land cover Copernicus, names GeoNames (CC BY 4.0), Natural Earth, Mapzen
       </T>
     </View>
@@ -92,31 +90,29 @@ export default function MapTab() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, padding: space.lg, gap: space.sm },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: space.lg, alignItems: 'center' },
   search: {
-    minHeight: TOUCH,
+    width: '100%',
+    minHeight: TOUCH + 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
     backgroundColor: colors.panel,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.rim,
   },
-  tools: { position: 'absolute', right: space.lg, bottom: space.xl },
+  tools: { position: 'absolute', right: space.lg, gap: space.sm },
   tool: {
-    width: TOUCH,
-    height: TOUCH,
-    borderRadius: radius.md,
+    width: TOUCH + 4,
+    height: TOUCH + 4,
+    borderRadius: radius.pill,
     backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: colors.rim,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  credit: {
-    position: 'absolute',
-    left: space.lg,
-    bottom: space.sm,
-    right: 80,
-    fontSize: 10,
-    color: colors.mist,
-  },
+  credit: { position: 'absolute', left: space.lg, right: 80, fontSize: 10, color: colors.mist },
 });

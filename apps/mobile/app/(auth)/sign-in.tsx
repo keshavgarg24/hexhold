@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ApiError, api } from '../../src/api/client';
 import { useSession } from '../../src/state/session';
-import { Button, Field, Notice, Screen, T } from '../../src/ui';
+import { Button, Field, Header, Notice, Screen, T } from '../../src/ui';
 
 export default function SignIn() {
   const [gameId, setGameId] = useState('');
@@ -25,6 +25,7 @@ export default function SignIn() {
 
   return (
     <Screen
+      header={<Header title="" />}
       footer={
         <Button label="Sign in" onPress={submit} loading={busy} disabled={!gameId.trim() || !key.trim()} />
       }

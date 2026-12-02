@@ -4,11 +4,15 @@ One app for iPhone and Android, built with React Native and Expo, in `apps/mobil
 
 ## Status
 
-**Built and run in the web preview:** sign-up and sign-in (with the age and terms box, the proof of work and the recovery-key screen), focus home (goal, length, tasks, today and streak), the focus timer (ring, distraction button, presence check, finish form), rooms (list, join by code, discover and join), chat (lounges, rooms, conversation screen), place search, profile, settings (notifications, data download, account deletion, legal), and report a problem.
+**Built and run in the web preview (phone, tablet and wide layouts):** the animated start screen, welcome, sign-up with the proof of work and the recovery-key screen, the first-run tour, the Focus home (today, streak, tasks, start sheet), the focus timer, Rooms (mine, discover, create sheet, join with code, room page with sprints, chat and invite code), Chat (lounges, rooms, conversation with replies, reactions, report and remove, load earlier), direct messages, player profiles (follow, block, report, buddy, message), find players, focus buddies, insights, place search, settings, edit profile, new recovery key, account deletion, data download, help and legal, and report a problem.
 
-**Written but not yet run:** the native map (relief tiles, rivers, search fly-to, Find me), push notifications, and everything that needs a real phone.
+**Proven to compile, not to run:** both native bundles (iOS and Android, Hermes bytecode) build with `expo export`. The native map, the offline world pack, push notifications and the h3 text-decoder shim have **never run on a real phone or simulator**.
 
-**Never run on a real iPhone, Android phone or simulator.** The web preview shows every screen except the map.
+**Not built yet:** the live territory game on the map (the hexagons, claiming, energy and supply), room management (members, rules, history), the Turnstile web-view page for sign-up, avatar and banner editors, standings, and the language option. The map today is a fast relief map with search and Find me.
+
+## What gives it the same look as the website
+
+One theme (`src/theme.ts`), one type scale (`src/ui/text.tsx`) and one kit (`src/ui/base.tsx`, `Sheet.tsx`, `Skeleton.tsx`, `Toast.tsx`, `TabBar.tsx`) are used by every screen. Pop-ups are bottom sheets (`presentSheet`, `ask`) and short messages are toasts, so there are no system alerts. Lists use `Load`, which shows a skeleton while loading, an explanation with a retry on failure, and the content when it arrives. The tab bar floats with rounded corners on phones and becomes a side rail with two-column pages at 900 points wide. Screens draw edge to edge under the status bar and the home bar and keep their content clear of both.
 
 ## Decisions
 
@@ -26,7 +30,7 @@ One app for iPhone and Android, built with React Native and Expo, in `apps/mobil
 
 ## What the server gained for it
 
-A live connection with no website origin is allowed (a phone sends none); `GET /api/meta` says which app versions still work; `PUT` and `DELETE /api/devices` register a phone for notifications, which are sent for presence checks and direct messages and never contain message text; and the development server allows the app's web preview.
+Notifications now go to two channels (presence checks, time-sensitive on iPhone and expiring after two minutes; messages), and a tap opens the timer or chat. A live connection with no website origin is allowed (a phone sends none); `GET /api/meta` says which app versions still work; `PUT` and `DELETE /api/devices` register a phone for notifications, which are sent for presence checks and direct messages and never contain message text; and the development server allows the app's web preview.
 
 ## Screens
 
@@ -34,14 +38,14 @@ Built = in the app now. Planned = not started.
 
 | Area | Screens |
 |---|---|
-| Start | Welcome, Create explorer, Sign in, Save recovery key (built); first-run tour, permissions (planned) |
-| Focus | Home, timer, finish, tasks (built); session history and review, insights, calendar and streaks, daily and weekly goals, buddies, sprints and group timers (planned) |
+| Start | Animated start, Welcome, Create explorer, Sign in, Save recovery key, first-run tour (built) |
+| Focus | Home, timer, finish, tasks, insights, buddies, sprints inside rooms (built); session history and review, calendar, goal editing (planned) |
 | Map | Relief globe, search, Find me (written); territory hexagons, place card, claim and sweep, supply and lifeline, Landfall, signals, flat map and heat views (planned) |
-| Rooms | List, join, discover (built); room detail, create wizard, manage (settings, members, requests, chat controls, sprints, rules, history), invite links (planned) |
-| Chat | Channel list and conversation (built); direct messages, replies, reactions, pins, mentions, report, mute, block (planned) |
-| People | Find players, profiles, follow, block, report, standings, banners, profile and avatar editor (planned) |
-| Account | Profile, settings, notifications, data download, delete account, legal, report (built); accessibility and language options (planned) |
-| System | Update required, server full with a report form, offline banner (the first is built) |
+| Rooms | List, join, discover, create, room page, sprints, invite code (built); manage members, rules, history, map painting (planned) |
+| Chat | Channels, conversation, direct messages, replies, reactions, report, remove (built); pins, mentions, mute (planned) |
+| People | Find players, profiles, follow, block, report, buddies, edit profile (built); standings, banners, avatar editor (planned) |
+| Account | Profile, settings, colour, notifications, offline map, new recovery key, data download, delete account, legal, report (built); language option (planned) |
+| System | Update required, crash page, toasts (built); server full with a report form, offline banner (planned) |
 
 ## Rules for every screen
 
@@ -53,10 +57,10 @@ Built = in the app now. Planned = not started.
 
 ## Milestones
 
-1. **Foundation (done):** project, design system, API client, sign-in, focus, rooms, chat basics, search, settings, privacy.
-2. **Live game:** a live-connection client (port of the website's), territory on the map, place card, claim, energy and supply.
-3. **Rooms:** create, manage, sprints and moderation.
-4. **Social:** direct messages, profiles, follows, banners, push for everything that matters.
+1. **Foundation and social (done):** project, design system, tablets, API client, sign-in, focus, rooms, chat, direct messages, profiles, buddies, insights, search, settings, privacy, notifications with tap routing.
+2. **Live game (next):** a live-connection client (port of the website's), territory on the map, place card, claim, energy and supply.
+3. **Rooms:** manage members, rules and moderation.
+4. **Social:** banners, standings, avatar editor.
 5. **Release:** accessibility pass, tablets, store assets and privacy labels, EAS builds, TestFlight and Play internal testing.
 
 ## Known risks

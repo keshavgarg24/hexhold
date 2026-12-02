@@ -82,7 +82,12 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
   gateway.attach(rooms);
   const push = new Push(db);
   gateway.unseenMessage = (id, from) =>
-    void push.toAccount(id, { title: 'New message', body: `From ${from}`, data: { kind: 'message' } });
+    void push.toAccount(id, {
+      title: 'New message',
+      body: `From ${from}`,
+      data: { kind: 'message' },
+      channel: 'messages',
+    });
   const focus = new Focus(db, rooms, (id, message) => {
     gateway.toPlayer(id, message);
     // A phone with the app closed cannot see the prompt, so it is sent as a notification too.
@@ -91,6 +96,8 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
         title: 'Still focusing?',
         body: 'Tap to say you are here.',
         data: { kind: 'checkin' },
+        channel: 'presence',
+        ttl: 120,
       });
     }
   });

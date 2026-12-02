@@ -14,14 +14,24 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Hexhold uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
-      }
+      },
+      "icon": "./assets/icon.png"
     },
     "android": {
       "package": "online.hexhold.app",
       "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
-      "blockedPermissions": ["RECORD_AUDIO", "CAMERA"]
+      "blockedPermissions": ["RECORD_AUDIO", "CAMERA"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#10283b"
+      },
+      "softwareKeyboardLayoutMode": "resize"
     },
-    "web": { "bundler": "metro", "output": "single" },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-font",
@@ -30,10 +40,30 @@
       "@maplibre/maplibre-react-native",
       [
         "expo-location",
-        { "locationWhenInUsePermission": "Hexhold uses your location only when you press Find me." }
+        {
+          "locationWhenInUsePermission": "Hexhold uses your location only when you press Find me."
+        }
       ],
-      ["expo-notifications", { "color": "#f5b841" }]
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#f5b841"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 168,
+          "backgroundColor": "#10283b",
+          "resizeMode": "contain"
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png"
   }
 }

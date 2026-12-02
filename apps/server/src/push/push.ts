@@ -11,6 +11,10 @@ export interface Notification {
   /** Never the content of a message: a lock screen is public. */
   body: string;
   data?: Record<string, string>;
+  /** Which notification channel the phone files it under, so people can tune each kind. */
+  channel?: 'presence' | 'messages';
+  /** Seconds the push service keeps trying. A presence check is useless after it has expired. */
+  ttl?: number;
 }
 
 /** Notifications to phones through Expo's free push service. */
@@ -62,6 +66,10 @@ export class Push {
             data: note.data,
             sound: 'default',
             priority: 'high',
+            channelId: note.channel ?? 'messages',
+            ...(note.ttl ? { ttl: note.ttl } : {}),
+            // A presence check must break through a focus mode that mutes everything else.
+            ...(note.channel === 'presence' ? { interruptionLevel: 'time-sensitive' } : {}),
           })),
         ),
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),

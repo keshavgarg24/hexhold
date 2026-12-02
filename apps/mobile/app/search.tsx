@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { searchPlaces, warmSearch } from '../src/lib/places';
 import { useMapTarget } from '../src/state/map';
-import { Button, Empty, Field, ListRow, Notice, Screen, T } from '../src/ui';
+import { Button, Empty, Field, Header, ListRow, Notice, Screen, T } from '../src/ui';
 
 const zoomFor = (kind: number) => {
   const id = PLACE_KINDS[kind]?.id;
@@ -53,7 +53,7 @@ export default function Search() {
   const point = parseCoordinates(query);
 
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen header={<Header title="Search places" />}>
       <Field
         label="Search places"
         value={query}

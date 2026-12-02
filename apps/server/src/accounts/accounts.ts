@@ -172,6 +172,8 @@ export class Accounts {
       [id, await hashKey(recoveryKey)],
     );
     if (!row) throw new HttpError(404, 'Account not found.');
+    // Every other session just signed out, so their phones must stop getting notifications.
+    await this.db.query('DELETE FROM push_devices WHERE account_id = $1', [id]);
     return { token: await this.sign(id, row.token_version), gameId: row.game_id, recoveryKey };
   }
 
