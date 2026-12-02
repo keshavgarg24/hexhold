@@ -69,7 +69,7 @@ Built = in the app now. Planned = not started.
 - **Drawing thousands of hexagons natively:** unproven; the plan is to draw only the visible area as one layer.
 - **Bot check on sign-up:** the server's Cloudflare Turnstile check needs a page the app can show in a web view; that page is not built, so sign-up works only where Turnstile is off. Next to build.
 - **Presence checks in the background:** depend on push delivery, which phones may delay.
-- **Stores:** account deletion in the app (done), reporting and blocking of user content (partly), an 18+ rating, and the name: another app called Hexhold exists on Google Play. A personal Google Play account may need 12 testers for 14 days before release.
+- **Stores:** account deletion in the app (done), reporting and blocking of user content (partly), an 18+ rating, and the name: another app called holdyour.space exists on Google Play. A personal Google Play account may need 12 testers for 14 days before release.
 - **Costs:** Apple's developer programme and Google's one-time fee, both paid by you; Expo's free plan covers builds with a queue.
 
 ## Running it

@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Hexhold on one small ARM server behind Cloudflare, with an S3 bucket for off-machine backups.
+Description: holdyour.space on one small ARM server behind Cloudflare, with an S3 bucket for off-machine backups.
 
 Parameters:
   KeyName:
@@ -95,7 +95,7 @@ Resources:
   Firewall:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Hexhold. SSH from the owner only; port 443 from Cloudflare, added by deploy/cloudflare-ips.sh.
+      GroupDescription: holdyour.space. SSH from the owner only; port 443 from Cloudflare, added by deploy/cloudflare-ips.sh.
       SecurityGroupIngress:
         - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr }
 

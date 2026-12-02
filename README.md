@@ -1,4 +1,4 @@
-# Hexhold
+# holdyour.space
 
 Focus on real work, earn supplies, and spend them expanding across the real Earth: about 1.4 billion
 land hexagons, each roughly 350 m across. Play in the shared public world or in public and private

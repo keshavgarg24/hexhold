@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Sets up Cloudflare for Hexhold from one API token, using only the Free plan and nothing that needs a
+ * Sets up Cloudflare for holdyour.space from one API token, using only the Free plan and nothing that needs a
  * payment method: DNS, the bot check, a free certificate for the link to the server, and protection and
  * caching rules. Safe to run again: it adds what is missing, keeps rules it did not make, and removes
  * only the registrar's parking records at your two addresses.

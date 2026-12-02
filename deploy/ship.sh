@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Hexhold and puts it live. Run from your computer.
+# Builds holdyour.space and puts it live. Run from your computer.
 #   ./deploy/ship.sh                 everything: app, map and certificate to the server
 #   ./deploy/ship.sh --app-only      a code update, leaving the map as it is
 set -euo pipefail
@@ -94,7 +94,7 @@ remote "docker images hexhold --format '{{.Tag}}' | sort -r | tail -n +4 | xargs
 
 echo "== Checking https://$DOMAIN"
 if curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors "https://$DOMAIN/ready"; then
-  printf '\nHexhold %s is live at https://%s\n' "$version" "$DOMAIN"
+  printf '\nholdyour.space %s is live at https://%s\n' "$version" "$DOMAIN"
 else
   echo "The server is healthy but the public address does not answer yet. Check that Cloudflare shows the site as Active and that deploy/cloudflare-ips.sh has run." >&2
   exit 1

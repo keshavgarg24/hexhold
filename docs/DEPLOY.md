@@ -1,6 +1,6 @@
-# Deploying Hexhold: AWS plus Cloudflare Free, with no payment method at Cloudflare
+# Deploying holdyour.space: AWS plus Cloudflare Free, with no payment method at Cloudflare
 
-Address: **https://hexhold.online** (a new domain bought at Hostinger).
+Address: **https://holdyour.space** (a new domain bought at Hostinger).
 
 ```
  browser ──> Cloudflare Free ──────────────────────────> AWS EC2 t4g.small (Mumbai)
@@ -15,6 +15,20 @@ Address: **https://hexhold.online** (a new domain bought at Hostinger).
 - **The server serves the map itself;** Cloudflare caches it at its edge after the first request, so most downloads never reach AWS.
 - **Run exactly one app process.** The game world lives in its memory. No autoscaling.
 
+## Backend first: the shortest path
+
+The server image also serves the website, so deploying the backend deploys the web app too. The phone app only needs the address. In order:
+
+1. Buy `holdyour.space`, add it to Cloudflare (Free plan), and point the domain's nameservers at Cloudflare (steps 1 and 2).
+2. Make the Cloudflare API token (step 3) and the AWS access key (step 5), then run `aws configure` with region `ap-south-1`.
+3. `./deploy/init-env.sh`, then fill `DOMAIN=holdyour.space`, `CF_API_TOKEN`, `OPERATOR_NAME`, `CONTACT_EMAIL` in `deploy/production.env`.
+4. `ALERT_EMAIL=you@example.com ./deploy/aws-setup.sh` creates everything in AWS from the terminal: one `t4g.small` Ubuntu server in Mumbai with a fixed address, a 20 GB encrypted disk, a firewall that lets in only Cloudflare on 443 and you on SSH, a backup bucket, and a budget alert. You select nothing in the AWS console.
+5. `node deploy/cloudflare-setup.mjs` sets DNS, the origin certificate, Turnstile and the security rules.
+6. `./deploy/ship.sh` builds and starts the server. Check `https://holdyour.space/ready`.
+7. Phone app: it already points at `https://holdyour.space`. For a local server use `EXPO_PUBLIC_API_URL`.
+
+The detailed steps follow.
+
 ## What it costs
 
 Estimates for Mumbai, before tax. Check the AWS price pages; the disk price especially is approximate.
@@ -26,7 +40,7 @@ Estimates for Mumbai, before tax. Check the AWS price pages; the disk price espe
 | 20 GB gp3 disk | $1.80 |
 | S3 backups, data transfer inside 100 GB a month | under $0.50 |
 | Cloudflare Free: DNS, HTTPS, firewall, cache, Turnstile, Email Routing | $0 |
-| Domain `hexhold.online` | about $1 the first year, then about $36 a year (about $3 a month) |
+| Domain `holdyour.space` | about $1 the first year, then about $36 a year (about $3 a month) |
 | **Total** | **about $14 a month**, plus the domain renewal in year two |
 
 - **Your credits:** about $120 lasts roughly eight months at this rate. Watch **Billing → Credits** and check **both** dates: the credits' expiry and the end of the Free plan. Whichever comes first ends things.
@@ -48,15 +62,15 @@ nvm use && pnpm install
 
 ## Step 1. Buy the domain (Hostinger)
 
-1. Search `hexhold.online` and add it to the cart. Remove any add-ons (hosting, email, site builder). Check the renewal price shown at checkout.
-2. After buying, open **Domains → hexhold.online**. If DNSSEC is switched on, switch it off before changing nameservers, or the site will not resolve.
-3. If the name is taken, choose another and use it everywhere `hexhold.online` appears below.
+1. Search `holdyour.space` and add it to the cart. Remove any add-ons (hosting, email, site builder). Check the renewal price shown at checkout.
+2. After buying, open **Domains → holdyour.space**. If DNSSEC is switched on, switch it off before changing nameservers, or the site will not resolve.
+3. If the name is taken, choose another and use it everywhere `holdyour.space` appears below.
 
 ## Step 2. Cloudflare account (Free plan)
 
 1. Sign up at cloudflare.com with your email. **Do not** add a payment method, and do not turn on Zero Trust, R2, Workers paid plans or anything that asks for one. Turn on two-factor sign-in (Profile → Authentication).
-2. **Add a domain** → `hexhold.online` → choose the **Free** plan → continue past any record scan. Cloudflare shows two nameservers, such as `ada.ns.cloudflare.com`.
-3. At Hostinger: **Domains → hexhold.online → DNS / Nameservers → Change nameservers**, paste both, and save.
+2. **Add a domain** → `holdyour.space` → choose the **Free** plan → continue past any record scan. Cloudflare shows two nameservers, such as `ada.ns.cloudflare.com`.
+3. At Hostinger: **Domains → holdyour.space → DNS / Nameservers → Change nameservers**, paste both, and save.
 4. Wait for Cloudflare to show the site as **Active** (minutes to a few hours; it also emails you).
 
 ## Step 3. Cloudflare API token
@@ -78,11 +92,11 @@ My Profile → **API Tokens → Create Token → Create Custom Token**. Under Pe
 | Account | Account Rulesets: Edit |
 | Account | Account Filter Lists: Edit |
 
-Zone resources: include, specific zone, `hexhold.online`. Account resources: include your account. Create the token and copy it once. If a permission is named a little differently, pick the closest. The script reports any step that lacks one.
+Zone resources: include, specific zone, `holdyour.space`. Account resources: include your account. Create the token and copy it once. If a permission is named a little differently, pick the closest. The script reports any step that lacks one.
 
 ## Step 4. A contact email (free, optional but recommended)
 
-Cloudflare → `hexhold.online` → **Email → Email Routing → Get started**. Make `contact@hexhold.online`, forward it to your own inbox, and click the verification email Cloudflare sends. Accept the records it offers to add. Use this address as `CONTACT_EMAIL` below.
+Cloudflare → `holdyour.space` → **Email → Email Routing → Get started**. Make `contact@holdyour.space`, forward it to your own inbox, and click the verification email Cloudflare sends. Accept the records it offers to add. Use this address as `CONTACT_EMAIL` below.
 
 ## Step 5. AWS access
 
@@ -109,10 +123,10 @@ The second command should show your `hexhold-deploy` user. When everything works
 
 This makes your secrets. Then open `deploy/production.env` and fill in:
 
-- `DOMAIN=hexhold.online`
+- `DOMAIN=holdyour.space`
 - `CF_API_TOKEN=` your token from step 3
 - `OPERATOR_NAME=` your name, shown on the privacy and terms pages
-- `CONTACT_EMAIL=contact@hexhold.online`
+- `CONTACT_EMAIL=contact@holdyour.space`
 
 Copy the whole file into a password manager. Without it you cannot rebuild the server.
 
@@ -130,7 +144,7 @@ It shows which AWS account it will use and asks you to type `yes`; **spending st
 node deploy/cloudflare-setup.mjs
 ```
 
-It points `hexhold.online` and `www` at the server through Cloudflare, makes the free origin certificate, creates the Turnstile bot check, turns on HTTPS, blocks AI scrapers, and adds the secret header, firewall, rate limit and cache rules. It is safe to run again, and it keeps rules you made yourself. If it says the domain is not active yet, wait and repeat. If a step says FAILED, fix what it says (usually a missing token permission) and run it again.
+It points `holdyour.space` and `www` at the server through Cloudflare, makes the free origin certificate, creates the Turnstile bot check, turns on HTTPS, blocks AI scrapers, and adds the secret header, firewall, rate limit and cache rules. It is safe to run again, and it keeps rules you made yourself. If it says the domain is not active yet, wait and repeat. If a step says FAILED, fix what it says (usually a missing token permission) and run it again.
 
 ## Step 9. Release
 
@@ -142,18 +156,18 @@ It builds the app, copies it, the certificate and the map (about 630 MB the firs
 
 ## Step 10. Check it
 
-- https://hexhold.online loads over HTTPS; `/guide`, `/privacy` (with your name) and `/terms` open; `www.hexhold.online` goes to the main address.
+- https://holdyour.space loads over HTTPS; `/guide`, `/privacy` (with your name) and `/terms` open; `www.holdyour.space` goes to the main address.
 - Search finds "Taj Mahal". Create an explorer (the Turnstile check appears), claim land, reload.
 - Open it on a real phone, including **Find me**, and in a second browser to see live moves and chat.
 - Help → Report a problem works; `./deploy/ops.sh inbox` shows it.
-- `https://hexhold.online/metrics` and `/api/ops/inbox` are blocked.
+- `https://holdyour.space/metrics` and `/api/ops/inbox` are blocked.
 - In a terminal, `curl -m 8 https://SERVER_ADDRESS` (the address in `production.env`) gets no answer.
 - Add a free uptime monitor on `/ready` (for example UptimeRobot's free plan, which needs no card).
 - Take a backup and practise a restore (OPERATIONS.md).
 
 ## Step 11. Phone app builds (after the server is live)
 
-The app talks to `https://hexhold.online`. You need a free Expo account; a build on Expo's cloud needs no card on the free plan (it queues). Apple's developer programme ($99 a year) and Google Play's one-time fee ($25) are only needed to put it in the stores, not to build it.
+The app talks to `https://holdyour.space`. You need a free Expo account; a build on Expo's cloud needs no card on the free plan (it queues). Apple's developer programme ($99 a year) and Google Play's one-time fee ($25) are only needed to put it in the stores, not to build it.
 
 ```bash
 cd ~/Desktop/hexhold/apps/mobile && npx eas-cli login

@@ -1,4 +1,4 @@
-# Running Hexhold
+# Running holdyour.space
 
 ## Who handles reports
 
@@ -42,7 +42,7 @@ One person cannot watch around the clock. If the site grows, you need a second p
 
 These are product choices, **not legal advice**. Have a lawyer check them before a public or commercial launch.
 
-- **Minimum age 18.** India's DPDP Act treats under-18s as children and requires verifiable parental consent; sources put the start of those duties around May 2027 ([Rule 10](https://dpdprules.org/rules/10)). Hexhold cannot verify a parent, so it does not offer accounts to children. The number is `MIN_AGE` in `packages/shared/src/legal.ts`; change the privacy notice and terms with it.
+- **Minimum age 18.** India's DPDP Act treats under-18s as children and requires verifiable parental consent; sources put the start of those duties around May 2027 ([Rule 10](https://dpdprules.org/rules/10)). holdyour.space cannot verify a parent, so it does not offer accounts to children. The number is `MIN_AGE` in `packages/shared/src/legal.ts`; change the privacy notice and terms with it.
 - **Schools.** Do not invite school pupils. Offering this to schools would need, at least: verifiable parental consent, a written agreement with each school, no public chat, direct messages or public profiles for pupils, no behaviour tracking beyond what an exemption allows, a way for the school to see and delete data, and legal advice for each country (COPPA under 13 in the US; GDPR in Europe). None of that is built. The "Classroom" room type is for adult classes.
 - **IT Rules.** A site with user content may count as an intermediary in India, with duties such as publishing a named grievance officer. Set `OPERATOR_NAME` and an email you read.
 - **Changing the terms or privacy notice:** edit the two pages and `TERMS_VERSION`. Existing players are not asked to agree again; that is not built.

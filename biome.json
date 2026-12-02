@@ -15,6 +15,9 @@
     "ignore": [
       "**/node_modules/**",
       "**/dist/**",
+      "apps/mobile/android/**",
+      "apps/mobile/ios/**",
+      "apps/mobile/.expo/**",
       "**/*.svelte",
       "apps/web/public/world/**",
       "tools/worldgen/.cache/**",
