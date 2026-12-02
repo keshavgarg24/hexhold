@@ -68,7 +68,7 @@
   }
 </script>
 
-<Dialog title={full ? 'Hexhold is full right now' : 'Report a problem'} onclose={closeSupport}>
+<Dialog title={full ? 'holdyour.space is full right now' : 'Report a problem'} onclose={closeSupport}>
   {#if full}
     <div class="notice">
       <Pip mood="think" size={72} />

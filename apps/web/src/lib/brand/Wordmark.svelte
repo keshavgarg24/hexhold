@@ -3,7 +3,7 @@
 </script>
 
 <!-- The "o" is a hexagon: the one piece of the map that appears in the name. -->
-<span class="wordmark" style:font-size="{height}px" role="img" aria-label="Hexhold">
+<span class="wordmark" style:font-size="{height}px" role="img" aria-label="holdyour.space">
   <span aria-hidden="true">Hexh</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 20.500 7.400v9.200L12 21.500l-8.500-4.900V7.400z" /></svg><span aria-hidden="true">ld</span>
 </span>
 

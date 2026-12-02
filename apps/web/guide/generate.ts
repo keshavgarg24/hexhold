@@ -61,8 +61,8 @@ const html = `<!doctype html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Hexhold guide</title>
-<meta name="description" content="Everything in Hexhold: focus and accountability, rooms, chat, the map and the game." />
+<title>holdyour.space guide</title>
+<meta name="description" content="Everything in holdyour.space: focus and accountability, rooms, chat, the map and the game." />
 <meta name="theme-color" content="#143249" />
 <link rel="icon" href="/crest.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/src/app.css" />
@@ -72,7 +72,7 @@ const html = `<!doctype html>
 <body>
 <a class="skip" href="#content">Skip to the guide</a>
 <header class="top">
-  <a class="brand" href="/"><img src="/crest.svg" alt="" width="40" height="40" /><span>Hexhold <small>guide</small></span></a>
+  <a class="brand" href="/"><img src="/crest.svg" alt="" width="40" height="40" /><span>holdyour.space <small>guide</small></span></a>
   <div class="search" role="search">
     <input id="search" type="search" placeholder="Search the guide (press /)" autocomplete="off" spellcheck="false" aria-label="Search the guide" aria-controls="results" aria-expanded="false" />
     <div id="results" class="results" hidden></div>
@@ -85,7 +85,7 @@ const html = `<!doctype html>
   <nav id="toc" aria-label="Contents"><ol>${toc}</ol></nav>
   <main id="content">
     <div class="hero">
-      <h1>Everything in Hexhold</h1>
+      <h1>Everything in holdyour.space</h1>
       <p>Focus tools, accountability, rooms, chat, the map and the game, explained step by step with examples. Search anything, or read from the top.</p>
       <ul class="jump">
         <li><a href="#start-first-ten">First ten minutes</a></li>

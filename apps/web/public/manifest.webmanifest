@@ -1,6 +1,6 @@
 {
-  "name": "Hexhold",
-  "short_name": "Hexhold",
+  "name": "holdyour.space",
+  "short_name": "holdyour.space",
   "description": "Hold your ground on the real Earth.",
   "start_url": "/",
   "display": "standalone",

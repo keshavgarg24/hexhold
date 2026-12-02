@@ -86,7 +86,7 @@ export const PEOPLE: Chapter[] = [
               .map((s) => esc(s.label))
               .join(
                 ', ',
-              )} and a website. Hexhold builds the address itself from your handle. You can post short updates (up to ${POST_MAX} characters) that followers see.`,
+              )} and a website. holdyour.space builds the address itself from your handle. You can post short updates (up to ${POST_MAX} characters) that followers see.`,
           ),
       },
       {
@@ -110,7 +110,7 @@ export const PEOPLE: Chapter[] = [
   {
     id: 'journeys',
     title: 'Example journeys',
-    summary: 'How different groups use Hexhold, step by step.',
+    summary: 'How different groups use holdyour.space, step by step.',
     topics: [
       {
         id: 'study-hall',

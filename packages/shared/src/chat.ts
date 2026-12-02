@@ -14,10 +14,10 @@ export const MAX_OPEN_CHANNELS = 12;
 
 /** Lounges anyone signed in can use, wherever they are playing. */
 export const LOUNGES = {
-  'lounge:general': { name: 'Everyone', about: 'The whole of Hexhold. Say hello.' },
+  'lounge:general': { name: 'Everyone', about: 'The whole of holdyour.space. Say hello.' },
   'lounge:study': { name: 'Study lounge', about: 'Revision, exams and keeping each other going.' },
   'lounge:coding': { name: 'Coding lounge', about: 'What you are building and where you are stuck.' },
-  'lounge:help': { name: 'Help', about: 'Questions about how Hexhold works.' },
+  'lounge:help': { name: 'Help', about: 'Questions about how holdyour.space works.' },
 } as const;
 export type LoungeId = keyof typeof LOUNGES;
 

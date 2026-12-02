@@ -72,7 +72,7 @@
   }
 </script>
 
-<section class="welcome surface" class:collapsed data-tour="welcome" aria-label="Join Hexhold">
+<section class="welcome surface" class:collapsed data-tour="welcome" aria-label="Join holdyour.space">
   <header>
     <h2>{game.invite ? 'You were invited to a banner' : game.roomInvite ? 'You were invited to a room' : 'Get real work done, and claim the Earth with it'}</h2>
     <button class="link fold" onclick={() => (collapsed = !collapsed)}>{collapsed ? 'Join' : 'Look around first'}</button>

@@ -29,7 +29,7 @@ class FocusState {
   reset() {
     this.data = null;
     this.result = null;
-    document.title = 'Hexhold';
+    document.title = 'holdyour.space';
   }
 
   async start(input: { minutes: number; goal: string; taskId: string | null; shareGoal: boolean }) {
@@ -48,7 +48,7 @@ class FocusState {
   }) {
     this.result = await api.finishFocus(result);
     game.checkDue = null;
-    document.title = 'Hexhold';
+    document.title = 'holdyour.space';
     await this.load();
   }
 

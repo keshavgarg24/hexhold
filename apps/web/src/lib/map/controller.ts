@@ -10,12 +10,12 @@ import {
   placeKind,
   startingLand,
 } from '@hexhold/shared';
+import { avatarSvg } from '@hexhold/shared';
 import type { FeatureCollection } from 'geojson';
 import { gridDisk, latLngToCell } from 'h3-js';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { avatarSvg } from '../avatar/art';
 import { act, flare } from '../state/actions';
 import { api } from '../state/api';
 import { type Effect, game } from '../state/game.svelte';

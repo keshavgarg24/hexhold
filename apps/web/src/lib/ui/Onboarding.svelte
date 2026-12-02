@@ -68,7 +68,7 @@
     </div>
     <p class="muted">You can change every detail later under Me.</p>
   {:else if step === 1}
-    <div class="uses" role="radiogroup" aria-label="What you will use Hexhold for">
+    <div class="uses" role="radiogroup" aria-label="What you will use holdyour.space for">
       {#each USES as option (option.id)}
         <button role="radio" aria-checked={use === option.id} class="piece" onclick={() => ((use = option.id), (daily = option.goal))}>{option.label}</button>
       {/each}

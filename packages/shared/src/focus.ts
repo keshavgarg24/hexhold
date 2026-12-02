@@ -12,7 +12,7 @@ export const FOCUS_DAILY_REWARDED_MINUTES = 6 * 60;
 export const MAX_OPEN_TASKS = 100;
 
 /**
- * Accountability. Nothing can prove that someone was working, so Hexhold makes honest effort visible
+ * Accountability. Nothing can prove that someone was working, so holdyour.space makes honest effort visible
  * and faking it costly: presence checks at moments only the server knows, optional evidence, review by
  * the people you work with, and a trust score built from all three.
  */

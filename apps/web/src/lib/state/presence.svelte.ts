@@ -60,7 +60,7 @@ class Presence {
       await this.answer(true);
       return;
     }
-    focusState.alert('Are you still focusing?', 'Open Hexhold and press “I’m here” within 3 minutes.');
+    focusState.alert('Are you still focusing?', 'Open holdyour.space and press “I’m here” within 3 minutes.');
   }
 
   async answer(quietly = false) {

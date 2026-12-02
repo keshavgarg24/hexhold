@@ -8,7 +8,7 @@
 </script>
 
 <header class="surface">
-  <button class="crest" onclick={oncrest} aria-label="Hexhold crest">
+  <button class="crest" onclick={oncrest} aria-label="holdyour.space crest">
     <Logo size={50} flag={game.me?.color} />
   </button>
   <div>

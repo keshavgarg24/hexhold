@@ -16,15 +16,15 @@ export const PLAY: Chapter[] = [
   {
     id: 'start',
     title: 'Getting started',
-    summary: 'What Hexhold is, and your first ten minutes.',
+    summary: 'What holdyour.space is, and your first ten minutes.',
     topics: [
       {
         id: 'what',
-        title: 'What Hexhold is',
+        title: 'What holdyour.space is',
         also: 'about purpose idea introduction overview',
         body:
           p(
-            'Hexhold is a focus and teamwork app with a game on a real map of the Earth. You do real work in timed focus sessions. Finished work earns <b>supplies</b>, and supplies let you claim hexagons of land, alone or with your group.',
+            'holdyour.space is a focus and teamwork app with a game on a real map of the Earth. You do real work in timed focus sessions. Finished work earns <b>supplies</b>, and supplies let you claim hexagons of land, alone or with your group.',
             'It is made for study halls, coding sprints, teams, classrooms, writing circles, hackathons, groups of friends, and people working alone. You can use only the focus tools, only the game, or both.',
           ) +
           ul([
@@ -42,7 +42,7 @@ export const PLAY: Chapter[] = [
           steps([
             'Choose a name and colour, then press <b>Create my explorer</b>.',
             'Save your <b>recovery key</b>. It is shown once and is the only way back into your account.',
-            'Pick a figure, say what you will use Hexhold for, and set a daily focus goal.',
+            'Pick a figure, say what you will use holdyour.space for, and set a daily focus goal.',
             'Choose where to begin: press <b>Find me a place</b> for three suggestions, use <b>Find me</b> to start near where you are, or zoom in anywhere and tap twice.',
             'Open <b>Focus</b>, type one clear goal and start a 25 minute timer. Answer any presence check.',
             'When time is up, say how it went. Your supplies arrive and you can claim more land.',
@@ -148,7 +148,7 @@ export const PLAY: Chapter[] = [
         also: 'password forgot lost key sign in other device login',
         body: p(
           'Your <b>game ID</b> (like <code>HX-7K2M-9QXD</code>) is public; friends use it to find you. Your <b>recovery key</b> is secret. Together they sign you in on another device or after clearing the browser.',
-          'The key is shown once. Hexhold stores only a one-way hash of it, so nobody, including whoever runs the site, can tell you what it was. A lost key cannot be recovered.',
+          'The key is shown once. holdyour.space stores only a one-way hash of it, so nobody, including whoever runs the site, can tell you what it was. A lost key cannot be recovered.',
           'In <b>Help</b> you can make a new key. That signs out every other device.',
         ),
       },

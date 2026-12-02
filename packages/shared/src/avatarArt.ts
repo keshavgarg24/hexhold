@@ -16,7 +16,7 @@ import {
   PROPS,
   SCENES,
   SKIES,
-} from '@hexhold/shared';
+} from './avatar';
 
 const INK = '#231a12';
 const CREAM = '#fbf5e3';

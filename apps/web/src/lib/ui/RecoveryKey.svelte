@@ -6,7 +6,7 @@
   let saved = $state(false);
   let copied = $state(false);
 
-  const details = $derived(`Hexhold game ID: ${account.gameId}\nRecovery key: ${account.recoveryKey}`);
+  const details = $derived(`holdyour.space game ID: ${account.gameId}\nRecovery key: ${account.recoveryKey}`);
 
   async function copy() {
     try {

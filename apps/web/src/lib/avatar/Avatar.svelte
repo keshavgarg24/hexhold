@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Avatar, Emote } from '@hexhold/shared';
-  import { avatarSvg } from './art';
+  import { avatarSvg } from '@hexhold/shared';
 
   let { avatar, size = 48, emote = null }: { avatar: Avatar; size?: number; emote?: Emote | null } = $props();
 </script>

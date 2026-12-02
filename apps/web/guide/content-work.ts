@@ -125,7 +125,7 @@ export const WORK: Chapter[] = [
         also: 'cheat fake verify real cheating honesty',
         body:
           note(
-            'No website can prove that someone is working, or what they are working on. Hexhold does not record your screen, camera, keyboard or which sites you visit, and does not pretend to. It makes honest effort visible and makes faking it cost real attention.',
+            'No website can prove that someone is working, or what they are working on. holdyour.space does not record your screen, camera, keyboard or which sites you visit, and does not pretend to. It makes honest effort visible and makes faking it cost real attention.',
           ) +
           ul([
             'A timer alone proves nothing, so by default rewards depend on presence checks.',
