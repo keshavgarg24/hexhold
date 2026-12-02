@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Hexhold",
+    "slug": "hexhold",
+    "scheme": "hexhold",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#10283b",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "online.hexhold.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "Hexhold uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
+      }
+    },
+    "android": {
+      "package": "online.hexhold.app",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
+      "blockedPermissions": ["RECORD_AUDIO", "CAMERA"]
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Hexhold uses your location only when you press Find me." }
+      ],
+      ["expo-notifications", { "color": "#f5b841" }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
