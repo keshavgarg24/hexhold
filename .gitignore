@@ -10,3 +10,8 @@ apps/web/guide/index.html
 *.log
 .DS_Store
 deploy/backups/
+# Never commit secrets or machine-specific settings.
+deploy/origin/
+*.pem
+*.key
+deploy/certs/

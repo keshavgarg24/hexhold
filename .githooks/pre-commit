@@ -1,0 +1,12 @@
+#!/bin/sh
+# Every commit in this repository must be made as the personal GitHub account, never the work one.
+wanted_user="keshavgarg24"
+wanted_email="141502522+keshavgarg24@users.noreply.github.com"
+name="$(git var GIT_AUTHOR_IDENT | sed 's/ <.*//')"
+email="$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<(.*)>.*/\1/')"
+if [ "$name" != "$wanted_user" ] || [ "$email" != "$wanted_email" ]; then
+  echo "Commit refused: author is '$name <$email>'." >&2
+  echo "This repository must use $wanted_user <$wanted_email>. Fix with:" >&2
+  echo "  git config user.name $wanted_user && git config user.email $wanted_email" >&2
+  exit 1
+fi

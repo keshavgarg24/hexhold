@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuses messages that credit an AI tool as author or co-author.
+if grep -qiE '^(co-authored-by|generated-by|signed-off-by):.*(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated with .*(claude|copilot|chatgpt)' "$1"; then
+  echo "Commit refused: remove the co-author or 'generated with' line. Only keshavgarg24 is credited." >&2
+  exit 1
+fi
