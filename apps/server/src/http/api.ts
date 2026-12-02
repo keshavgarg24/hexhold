@@ -143,7 +143,7 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
   app.post('/accounts', limit(config.ACCOUNTS_PER_IP_PER_HOUR, '1 hour'), async (request, reply) => {
     if (guard.level === 'overloaded') {
       reply.header('Retry-After', '30');
-      throw new HttpError(503, 'Hexhold is very busy right now. Please try again in a minute.');
+      throw new HttpError(503, 'holdyour.space is very busy right now. Please try again in a minute.');
     }
     const { name, color, proof, turnstile } = parse(registerBody, request.body);
     challenges.verify(proof);

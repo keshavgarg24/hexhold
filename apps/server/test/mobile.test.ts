@@ -41,14 +41,14 @@ const person = async (name: string) =>
   (await call<Account>('POST', '/accounts', { body: { name, color: BANNER_COLORS[0], agreed: true } })).body;
 
 test('a native app, which sends no origin, may connect; a browser from another site may not', () => {
-  const production = { development: false, allowed: ['https://hexhold.online'] };
-  assert.equal(isOriginAllowed({ origin: undefined, host: 'hexhold.online', ...production }), true);
+  const production = { development: false, allowed: ['https://holdyour.space'] };
+  assert.equal(isOriginAllowed({ origin: undefined, host: 'holdyour.space', ...production }), true);
   assert.equal(
-    isOriginAllowed({ origin: 'https://hexhold.online', host: 'hexhold.online', ...production }),
+    isOriginAllowed({ origin: 'https://holdyour.space', host: 'holdyour.space', ...production }),
     true,
   );
   assert.equal(
-    isOriginAllowed({ origin: 'https://evil.example', host: 'hexhold.online', ...production }),
+    isOriginAllowed({ origin: 'https://evil.example', host: 'holdyour.space', ...production }),
     false,
   );
   assert.equal(isOriginAllowed({ origin: 'not a url', host: 'x', development: false, allowed: [] }), false);

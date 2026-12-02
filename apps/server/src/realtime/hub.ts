@@ -487,7 +487,7 @@ export class Hub {
       oldest.send({
         type: 'error',
         code: 'rate_limited',
-        message: 'Closed here because you opened Hexhold in too many places.',
+        message: 'Closed here because you opened holdyour.space in too many places.',
       });
       oldest.transport.close();
       this.disconnect(oldest);

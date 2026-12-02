@@ -64,7 +64,7 @@ export async function openPostgres(connectionString: string, onLockLost: () => v
   if (!rows[0]?.held) {
     lock.release();
     await pool.end();
-    throw new Error('Another Hexhold server is already running against this database');
+    throw new Error('Another holdyour.space server is already running against this database');
   }
   lock.on('error', onLockLost);
 
