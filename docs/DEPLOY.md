@@ -151,6 +151,26 @@ It builds the app, copies it, the certificate and the map (about 630 MB the firs
 - Add a free uptime monitor on `/ready` (for example UptimeRobot's free plan, which needs no card).
 - Take a backup and practise a restore (OPERATIONS.md).
 
+## Step 11. Phone app builds (after the server is live)
+
+The app talks to `https://hexhold.online`. You need a free Expo account; a build on Expo's cloud needs no card on the free plan (it queues). Apple's developer programme ($99 a year) and Google Play's one-time fee ($25) are only needed to put it in the stores, not to build it.
+
+```bash
+cd ~/Desktop/hexhold/apps/mobile && npx eas-cli login
+```
+
+```bash
+npx eas-cli init
+```
+
+`init` adds a project id to `app.json`; commit it, since notifications need it. Then:
+
+```bash
+npx eas-cli build --profile preview --platform android
+```
+
+That makes an installable Android file for your own testing. For iPhone, `--platform ios` needs the Apple programme. **None of this has run yet.** Test the h3 shim, the map and notifications first on a real phone (MOBILE.md, known risks).
+
 ## Building the map (only if you lose it)
 
 Sources go in `tools/worldgen/.cache` (not in Git): `ne/`, `dem6/`, `climate/`, `landcover/lc100_2019.tif` ([Copernicus LC100](https://zenodo.org/records/3939050)), `geonames/allCountries.zip` ([GeoNames](https://download.geonames.org/export/dump/)), and finer elevation:
