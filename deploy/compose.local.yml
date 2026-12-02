@@ -11,3 +11,7 @@ services:
       CLIENT_IP_HEADER: ""
     volumes:
       - ../apps/web/public/world:/world:ro
+  # Only used with COMPOSE_PROFILES=edge, to try the proxy on your own computer with a throwaway certificate.
+  proxy:
+    ports: !override
+      - "127.0.0.1:${LOCAL_TLS_PORT:-8443}:443"

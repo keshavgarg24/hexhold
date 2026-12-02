@@ -78,4 +78,10 @@ COMPOSE="docker compose --env-file local.env -f compose.yml -f compose.local.yml
 
 It checks the file, saves the current database first, replaces it, and starts the app. It prints recently deleted accounts: **delete again** (`ops.sh delete`) any erased after the backup was made, as the privacy notice promises. Logs are kept only up to about 50 MB, so restore the newest good backup.
 
-If the server is lost: run `aws-setup.sh` for a new one, run `ship.sh`, copy the newest dump from the S3 bucket into `/opt/hexhold/backups/`, then restore. Practised so far only on a local computer, not with an S3 copy.
+**Keep a copy outside AWS.** If the AWS account closes, its backups go with it. Once a week, from your computer:
+
+```bash
+rsync -az -e "ssh -i ~/.ssh/hexhold.pem" ubuntu@ADDRESS:/opt/hexhold/backups/ ~/hexhold-backups/
+```
+
+If the server is lost: run `aws-setup.sh` for a new one, run `cloudflare-setup.mjs` (the address changes) and `ship.sh`, copy the newest dump from your copy or the S3 bucket into `/opt/hexhold/backups/`, then restore. Practised so far only on a local computer, not with an S3 copy.

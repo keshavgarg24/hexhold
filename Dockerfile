@@ -7,8 +7,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
-# Listed so the lockfile matches; its tools are not installed.
+# Listed so the lockfile matches; their tools are not installed.
 COPY tools/worldgen/package.json tools/worldgen/
+COPY apps/mobile/package.json apps/mobile/
 
 FROM manifests AS build
 # Where browsers fetch the map from; empty means the app serves it itself.
@@ -18,7 +19,7 @@ ENV VITE_WORLD_URL=$VITE_WORLD_URL
 ARG VITE_OPERATOR_NAME=""
 ARG VITE_CONTACT_EMAIL=""
 ENV VITE_OPERATOR_NAME=$VITE_OPERATOR_NAME VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL
-RUN pnpm install --frozen-lockfile --filter '!@hexhold/worldgen'
+RUN pnpm install --frozen-lockfile --filter '!@hexhold/worldgen' --filter '!@hexhold/mobile'
 COPY tsconfig.base.json ./
 COPY apps apps
 COPY packages packages

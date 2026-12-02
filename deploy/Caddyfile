@@ -1,0 +1,25 @@
+# Terminates TLS with the free Cloudflare origin certificate and passes requests to the app.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:443 {
+	tls /certs/origin.pem /certs/origin.key
+
+	# Cloudflare adds this header to every request for the site. Anything else, such as someone who
+	# found the server's address and connects directly, gets nothing.
+	@direct not header X-Origin-Secret {$ORIGIN_SECRET}
+	handle @direct {
+		abort
+	}
+
+	encode zstd gzip
+	header -Server
+
+	reverse_proxy app:3001 {
+		# Live connections and streams are passed along as they arrive.
+		flush_interval -1
+	}
+}

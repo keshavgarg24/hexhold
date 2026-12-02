@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Hexhold on one small ARM server, with an S3 bucket for off-machine backups.
+Description: Hexhold on one small ARM server behind Cloudflare, with an S3 bucket for off-machine backups.
 
 Parameters:
   KeyName:
@@ -16,7 +16,7 @@ Parameters:
     AllowedValues: [t4g.small, t4g.medium, c7g.medium, m7g.medium, c7g.large]
   DiskGiB:
     Type: Number
-    Default: 30
+    Default: 20
     MinValue: 20
   UbuntuImage:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
@@ -95,7 +95,7 @@ Resources:
   Firewall:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Hexhold. SSH from the owner only; web traffic arrives through the tunnel.
+      GroupDescription: Hexhold. SSH from the owner only; port 443 from Cloudflare, added by deploy/cloudflare-ips.sh.
       SecurityGroupIngress:
         - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr }
 
@@ -133,6 +133,13 @@ Resources:
           install -d -o ubuntu -g ubuntu /opt/hexhold /opt/hexhold/world /opt/hexhold/backups
           touch /opt/hexhold/.ready
 
+  # The same price as the automatic address, but it survives a restart, so DNS never goes stale.
+  ServerAddressFixed:
+    Type: AWS::EC2::EIP
+    Properties:
+      InstanceId: !Ref Server
+      Tags: [{ Key: Name, Value: hexhold }]
+
   # Counts spending before credits are taken off, so a bill is seen coming while credits still cover it.
   Budget:
     Type: AWS::Budgets::Budget
@@ -151,7 +158,9 @@ Resources:
           Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
 
 Outputs:
+  FirewallId:
+    Value: !GetAtt Firewall.GroupId
   ServerAddress:
-    Value: !GetAtt Server.PublicIp
+    Value: !Ref ServerAddressFixed
   BackupBucket:
     Value: !Ref Backups

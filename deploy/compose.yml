@@ -1,5 +1,5 @@
-# Production on one AWS machine. Cloudflare reaches the app through a tunnel the server opens itself,
-# so no web port is open to the internet. `deploy/ship.sh` copies this to the server and runs it.
+# Production on one AWS machine. Cloudflare reaches the app through a small web server (proxy) that only
+# Cloudflare's addresses may connect to. `deploy/ship.sh` copies this to the server and runs it.
 name: hexhold
 
 x-logging: &logging
@@ -18,7 +18,7 @@ services:
       DATABASE_URL: postgresql://hexhold:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/hexhold
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set it in .env}
-      # Safe because only the tunnel can reach the app, and it sets this header itself.
+      # Safe because only requests carrying Cloudflare's secret header reach the app, and Cloudflare sets this one.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER-cf-connecting-ip}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
@@ -48,21 +48,32 @@ services:
         condition: service_healthy
     networks: [edge, data]
 
-  tunnel:
-    # Only started where COMPOSE_PROFILES includes "tunnel", which the production settings do.
-    profiles: [tunnel]
-    # Pin this to a release you have tested once you are live.
-    image: cloudflare/cloudflared:latest
+  # The only thing reachable from the internet, and only from Cloudflare's addresses (the firewall) that
+  # also carry its secret header. It holds the free Cloudflare origin certificate. Started where
+  # COMPOSE_PROFILES includes "edge", which the production settings do.
+  proxy:
+    profiles: [edge]
+    image: caddy:2.10-alpine
     restart: unless-stopped
     logging: *logging
-    command: tunnel --no-autoupdate run
+    ports:
+      - "443:443"
     environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      ORIGIN_SECRET: ${ORIGIN_SECRET:?set it in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy_data:/data
     read_only: true
+    tmpfs: [/tmp, /config]
     cap_drop: [ALL]
+    # Bind port 443, and read the certificate files, which belong to the deploying user.
+    cap_add: [NET_BIND_SERVICE, DAC_READ_SEARCH]
     security_opt: [no-new-privileges:true]
+    mem_limit: 128m
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     networks: [edge]
 
   postgres:
@@ -130,3 +141,4 @@ networks:
 
 volumes:
   pgdata:
+  caddy_data:

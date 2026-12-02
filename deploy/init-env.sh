@@ -7,7 +7,7 @@ file=production.env
 [ -f "$file" ] || { cp production.env.example "$file"; echo "Created deploy/$file"; }
 chmod 600 "$file"
 command -v openssl >/dev/null || { echo "openssl is needed" >&2; exit 1; }
-for name in JWT_SECRET POSTGRES_PASSWORD METRICS_TOKEN OPS_TOKEN; do
+for name in JWT_SECRET POSTGRES_PASSWORD METRICS_TOKEN OPS_TOKEN ORIGIN_SECRET; do
   if grep -q "^$name=$" "$file"; then
     value="$(openssl rand -hex 32)"
     sed "s/^$name=\$/$name=$value/" "$file" > "$file.new" && mv "$file.new" "$file"

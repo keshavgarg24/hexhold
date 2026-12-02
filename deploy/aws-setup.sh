@@ -48,7 +48,11 @@ output() {
 }
 server="$(output ServerAddress)"
 bucket="$(output BackupBucket)"
+firewall="$(output FirewallId)"
 [ -n "$server" ] && [ -n "$bucket" ] || { echo "The stack did not report its addresses." >&2; exit 1; }
+
+echo "== Opening port 443 to Cloudflare only"
+./deploy/cloudflare-ips.sh "$firewall" "$region"
 
 set_line() {
   if grep -q "^$1=" "$env_file"; then

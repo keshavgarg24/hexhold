@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /*
- * Sets up everything Hexhold needs in Cloudflare from one API token: DNS, the tunnel, the bot check,
- * map storage and protection rules. Safe to run again: it adds what is missing, keeps rules and records
- * it did not make, and deletes nothing.
+ * Sets up Cloudflare for Hexhold from one API token, using only the Free plan and nothing that needs a
+ * payment method: DNS, the bot check, a free certificate for the link to the server, and protection and
+ * caching rules. Safe to run again: it adds what is missing, keeps rules it did not make, and removes
+ * only the registrar's parking records at your two addresses.
  *
  *   node deploy/cloudflare-setup.mjs
  *
  * Reads and updates deploy/production.env. See docs/DEPLOY.md for the token's permissions.
  */
-import { createHash } from 'node:crypto';
-import { Resolver } from 'node:dns/promises';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const API = 'https://api.cloudflare.com/client/v4';
@@ -65,32 +67,48 @@ function client(send, token) {
   };
 }
 
-const full = (name, zone) => (name === '@' ? zone : `${name}.${zone}`);
-const bare = (value) =>
-  String(value ?? '')
-    .replace(/\.$/, '')
-    .replace(/^"(.*)"$/, '$1')
-    .toLowerCase();
-
-const sameRecord = (held, wanted) =>
-  held.type === wanted.type &&
-  held.name === wanted.name &&
-  (wanted.data
-    ? held.data?.tag === wanted.data.tag && bare(held.data?.value) === bare(wanted.data.value)
-    : bare(held.content) === bare(wanted.content));
+/** A signing request and key for the free origin certificate, made on this computer with openssl. */
+function openSslCsr(domain) {
+  const folder = mkdtempSync(join(tmpdir(), 'hexhold-'));
+  try {
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-new',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        join(folder, 'key'),
+        '-out',
+        join(folder, 'csr'),
+        '-subj',
+        `/CN=${domain}`,
+      ],
+      { stdio: 'ignore' },
+    );
+    return { csr: readFileSync(join(folder, 'csr'), 'utf8'), key: readFileSync(join(folder, 'key'), 'utf8') };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
 
 /**
- * `send` is fetch, or a stand-in for tests. Returns the settings to save, what failed, and whether the
- * domain is still waiting for its nameservers to move.
+ * `send` is fetch, or a stand-in for tests. Returns the settings to save, files to write, what failed,
+ * and whether the domain is still waiting for its nameservers to move.
  */
-export async function setUp({ send, env, zoneName, records, log }) {
-  const need = ['CF_API_TOKEN', 'DOMAIN', 'MAP_DOMAIN', 'R2_BUCKET'];
-  for (const key of need) if (!env[key]) throw new Error(`Set ${key} in deploy/production.env`);
-  for (const key of ['DOMAIN', 'MAP_DOMAIN']) {
-    if (!env[key].endsWith(`.${zoneName}`)) throw new Error(`${key} must be a subdomain of ${zoneName}`);
+export async function setUp({ send, env, log, makeCsr = openSslCsr, haveCertificate = false }) {
+  for (const key of ['CF_API_TOKEN', 'DOMAIN', 'SERVER', 'ORIGIN_SECRET']) {
+    if (!env[key]) throw new Error(`Set ${key} in deploy/production.env first (see docs/DEPLOY.md)`);
   }
+  const domain = env.DOMAIN;
+  const address = env.SERVER.split('@').pop();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(address))
+    throw new Error(`SERVER must end in the server's IPv4 address, not "${address}"`);
   const api = client(send, env.CF_API_TOKEN);
   const updates = {};
+  const files = {};
   const failed = [];
   /** One step failing, usually for a missing permission, should not hide what the others say. */
   const step = async (title, work) => {
@@ -103,99 +121,54 @@ export async function setUp({ send, env, zoneName, records, log }) {
     }
   };
 
-  const verified = await api('GET', '/user/tokens/verify');
-  const [zone] = await api('GET', `/zones?name=${encodeURIComponent(zoneName)}`);
-  if (!zone)
-    throw new Error(`Add ${zoneName} to your Cloudflare account first (Free plan), then run this again.`);
-  const account = zone.account.id;
+  await api('GET', '/user/tokens/verify');
+  const [zone] = await api('GET', `/zones?name=${encodeURIComponent(domain)}`);
+  if (!zone) throw new Error(`Add ${domain} to Cloudflare first (Free plan), then run this again.`);
+  if (zone.status !== 'active')
+    return { updates, files, failed, waiting: true, nameServers: zone.name_servers };
   const zonePath = `/zones/${zone.id}`;
-
   const held = () => api('GET', `${zonePath}/dns_records?per_page=500`);
-  await step('copy the records of your existing site and email (not proxied, nothing removed)', async () => {
-    const existing = await held();
-    const problems = [];
-    for (const record of records) {
-      const wanted = { ...record, name: full(record.name, zoneName) };
-      // The note is for people reading the list, not part of the record.
-      wanted.note = undefined;
-      if (existing.some((r) => sameRecord(r, wanted))) continue;
-      // A name can hold one CNAME and nothing else, and one address is enough: leave what is there.
-      const clash = existing.some(
-        (r) =>
-          r.name === wanted.name &&
-          (r.type === 'CNAME' || wanted.type === 'CNAME' || (wanted.type === 'A' && r.type === 'A')),
-      );
-      if (clash) {
-        log(
-          `          kept what Cloudflare already has for ${wanted.type} ${wanted.name}; check it is right`,
-        );
-        continue;
-      }
-      try {
-        await api('POST', `${zonePath}/dns_records`, {
-          ...wanted,
-          ttl: 1,
-          ...(['A', 'AAAA', 'CNAME'].includes(wanted.type) ? { proxied: false } : {}),
-        });
-      } catch (error) {
-        problems.push(error.message);
-      }
+
+  await step(`point ${domain} and www at the server, through Cloudflare's protection`, async () => {
+    for (const [name, type, content] of [
+      [domain, 'A', address],
+      [`www.${domain}`, 'CNAME', domain],
+    ]) {
+      const there = (await held()).filter((r) => r.name === name && ['A', 'AAAA', 'CNAME'].includes(r.type));
+      // Whatever the registrar put here to park the name is replaced; nothing else is touched.
+      for (const old of there.filter((r) => r.type !== type))
+        await api('DELETE', `${zonePath}/dns_records/${old.id}`);
+      const same = there.find((r) => r.type === type);
+      const wanted = { type, name, content, proxied: true, ttl: 1 };
+      if (!same) await api('POST', `${zonePath}/dns_records`, wanted);
+      else if (same.content !== content || !same.proxied)
+        await api('PATCH', `${zonePath}/dns_records/${same.id}`, wanted);
     }
-    if (problems.length) throw new Error(problems.join(' | '));
   });
 
-  if (zone.status !== 'active') {
-    return { updates, failed, waiting: true, nameServers: zone.name_servers };
-  }
-
-  if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
-    updates.R2_ACCESS_KEY_ID = verified.id;
-    updates.R2_SECRET_ACCESS_KEY = createHash('sha256').update(env.CF_API_TOKEN).digest('hex');
-  }
-  updates.R2_ACCOUNT_ID = account;
-
-  let tunnelId = '';
-  await step('tunnel from Cloudflare to the app', async () => {
-    const [found] = await api('GET', `/accounts/${account}/cfd_tunnel?name=hexhold&is_deleted=false`);
-    const tunnel =
-      found ??
-      (await api('POST', `/accounts/${account}/cfd_tunnel`, { name: 'hexhold', config_src: 'cloudflare' }));
-    tunnelId = tunnel.id;
-    await api('PUT', `/accounts/${account}/cfd_tunnel/${tunnelId}/configurations`, {
-      config: {
-        ingress: [{ hostname: env.DOMAIN, service: 'http://app:3001' }, { service: 'http_status:404' }],
-      },
+  if (!haveCertificate) {
+    await step('free certificate for the link between Cloudflare and your server', async () => {
+      const { csr, key } = makeCsr(domain);
+      const made = await api('POST', '/certificates', {
+        hostnames: [domain, `*.${domain}`],
+        requested_validity: 5475,
+        request_type: 'origin-rsa',
+        csr,
+      });
+      files['origin/origin.pem'] = made.certificate;
+      files['origin/origin.key'] = key;
     });
-    updates.TUNNEL_TOKEN = await api('GET', `/accounts/${account}/cfd_tunnel/${tunnelId}/token`);
-  });
-
-  await step(`address ${env.DOMAIN} through the tunnel`, async () => {
-    if (!tunnelId) throw new Error('needs the tunnel first');
-    const target = `${tunnelId}.cfargotunnel.com`;
-    const there = (await held()).filter((r) => r.name === env.DOMAIN);
-    if (there.some((r) => r.type === 'CNAME' && bare(r.content) === target)) return;
-    if (there.length) {
-      throw new Error(
-        `${env.DOMAIN} already has a ${there[0].type} record. Delete it in Cloudflare if nothing else uses it, then run again.`,
-      );
-    }
-    await api('POST', `${zonePath}/dns_records`, {
-      type: 'CNAME',
-      name: env.DOMAIN,
-      content: target,
-      proxied: true,
-      ttl: 1,
-    });
-  });
+  }
 
   await step('Turnstile bot check', async () => {
+    const account = zone.account.id;
     const widgets = await api('GET', `/accounts/${account}/challenges/widgets?per_page=50`);
     let widget = widgets.find((w) => w.name === 'hexhold');
     widget = widget
       ? await api('GET', `/accounts/${account}/challenges/widgets/${widget.sitekey}`)
       : await api('POST', `/accounts/${account}/challenges/widgets`, {
           name: 'hexhold',
-          domains: [env.DOMAIN],
+          domains: [domain],
           mode: 'managed',
         });
     if (!widget.sitekey || !widget.secret) {
@@ -207,38 +180,6 @@ export async function setUp({ send, env, zoneName, records, log }) {
     updates.TURNSTILE_SECRET_KEY = widget.secret;
   });
 
-  const bucket = `/accounts/${account}/r2/buckets`;
-  await step('map storage bucket', async () => {
-    try {
-      await api('POST', bucket, { name: env.R2_BUCKET });
-    } catch (error) {
-      if (!/already exists|you own it/i.test(error.message)) throw error;
-    }
-  });
-  await step('let only your site read the map', () =>
-    api('PUT', `${bucket}/${env.R2_BUCKET}/cors`, {
-      rules: [
-        {
-          allowed: { origins: [`https://${env.DOMAIN}`], methods: ['GET', 'HEAD'], headers: ['range'] },
-          exposeHeaders: ['content-range', 'content-length', 'accept-ranges'],
-          maxAgeSeconds: 86400,
-        },
-      ],
-    }),
-  );
-  await step(`address ${env.MAP_DOMAIN} for the map`, async () => {
-    try {
-      await api('POST', `${bucket}/${env.R2_BUCKET}/domains/custom`, {
-        domain: env.MAP_DOMAIN,
-        zoneId: zone.id,
-        enabled: true,
-      });
-    } catch (error) {
-      if (!/already/i.test(error.message)) throw error;
-    }
-  });
-
-  // These affect only proxied names, so the portfolio, which is not proxied, behaves as before.
   for (const [id, value] of [
     ['always_use_https', 'on'],
     ['min_tls_version', '1.2'],
@@ -268,15 +209,41 @@ export async function setUp({ send, env, zoneName, records, log }) {
     }
     await api('PUT', path, { rules: [...others, ...own] });
   };
-  const hosts = `{"${env.DOMAIN}" "${env.MAP_DOMAIN}"}`;
+
+  await step('secret header, so the server answers only requests that came through Cloudflare', () =>
+    rules('http_request_late_transform', [
+      {
+        description: `${MINE} mark requests that came through Cloudflare`,
+        expression: `(http.host eq "${domain}")`,
+        action: 'rewrite',
+        action_parameters: { headers: { 'X-Origin-Secret': { operation: 'set', value: env.ORIGIN_SECRET } } },
+        enabled: true,
+      },
+    ]),
+  );
+  await step('send www to the main address', () =>
+    rules('http_request_dynamic_redirect', [
+      {
+        description: `${MINE} www to the main address`,
+        expression: `(http.host eq "www.${domain}")`,
+        action: 'redirect',
+        action_parameters: {
+          from_value: {
+            target_url: { expression: `concat("https://${domain}", http.request.uri.path)` },
+            status_code: 301,
+            preserve_query_string: true,
+          },
+        },
+        enabled: true,
+      },
+    ]),
+  );
   await step('firewall rule', () =>
     rules('http_request_firewall_custom', [
       {
         description: `${MINE} block private and scanner addresses`,
-        expression: [
-          `(http.host in ${hosts} and (http.request.uri.path eq "/metrics" or starts_with(http.request.uri.path, "/api/ops") or ends_with(http.request.uri.path, ".php") or contains(http.request.uri.path, "/.env") or contains(http.request.uri.path, "/.git") or contains(http.request.uri.path, "/wp-")))`,
-          `(http.host eq "${env.MAP_DOMAIN}" and not http.request.method in {"GET" "HEAD" "OPTIONS"})`,
-        ].join(' or '),
+        expression:
+          '(http.request.uri.path eq "/metrics" or starts_with(http.request.uri.path, "/api/ops") or ends_with(http.request.uri.path, ".php") or contains(http.request.uri.path, "/.env") or contains(http.request.uri.path, "/.git") or contains(http.request.uri.path, "/wp-"))',
         action: 'block',
         enabled: true,
       },
@@ -288,7 +255,7 @@ export async function setUp({ send, env, zoneName, records, log }) {
       [
         {
           description: `${MINE} api rate limit`,
-          // The Free plan can match only the path. Names that are not proxied are never checked.
+          // The Free plan can match only the path.
           expression: 'starts_with(http.request.uri.path, "/api/")',
           action: 'block',
           ratelimit: {
@@ -303,11 +270,12 @@ export async function setUp({ send, env, zoneName, records, log }) {
       true,
     ),
   );
-  await step('cache the map and the app files at Cloudflare', () =>
+  await step('cache the map and the app files at Cloudflare, so most downloads never reach the server', () =>
     rules('http_request_cache_settings', [
       {
         description: `${MINE} cache map and app files`,
-        expression: `(http.host eq "${env.MAP_DOMAIN}") or (http.host eq "${env.DOMAIN}" and starts_with(http.request.uri.path, "/assets/"))`,
+        expression:
+          '(starts_with(http.request.uri.path, "/world/") or starts_with(http.request.uri.path, "/assets/"))',
         action: 'set_cache_settings',
         action_parameters: { cache: true },
         enabled: true,
@@ -315,57 +283,42 @@ export async function setUp({ send, env, zoneName, records, log }) {
     ]),
   );
 
-  return { updates, failed, waiting: false, nameServers: zone.name_servers };
-}
-
-/** Compares what Cloudflare will answer with what the world is told today, before anything moves. */
-async function compare(zoneName, nameServers, records, log) {
-  const resolver = new Resolver({ timeout: 4000, tries: 2 });
-  const addresses = (
-    await Promise.all(nameServers.map((n) => new Resolver().resolve4(n).catch(() => [])))
-  ).flat();
-  if (!addresses.length) return log('  Could not reach the new nameservers to compare yet.');
-  resolver.setServers(addresses.slice(0, 3));
-  log('\nWhat the new nameservers answer:');
-  for (const record of records.filter(
-    (r) => ['MX', 'TXT', 'CNAME', 'A'].includes(r.type) && r.name !== '*',
-  )) {
-    const name = full(record.name, zoneName);
-    const answer = await resolver.resolve(name, record.type).catch(() => []);
-    const shown = JSON.stringify(answer).toLowerCase();
-    const found = record.type === 'A' ? answer.length > 0 : shown.includes(bare(record.content));
-    log(`  ${found ? 'ok     ' : 'MISSING'} ${record.type.padEnd(5)} ${name}`);
-  }
+  return { updates, files, failed, waiting: false, nameServers: zone.name_servers };
 }
 
 async function main() {
-  const envPath = fileURLToPath(new URL('./production.env', import.meta.url));
+  const folder = fileURLToPath(new URL('.', import.meta.url));
+  const envPath = join(folder, 'production.env');
   const text = readFileSync(envPath, 'utf8');
   const env = {
     ...readEnv(text),
     ...(process.env.CF_API_TOKEN ? { CF_API_TOKEN: process.env.CF_API_TOKEN } : {}),
   };
-  const { domain: zoneName, records } = JSON.parse(
-    readFileSync(new URL('./dns-records.json', import.meta.url), 'utf8'),
-  );
   const log = (line) => console.log(line);
   log(`Setting up Cloudflare for ${env.DOMAIN}`);
-  const result = await setUp({ send: fetch, env, zoneName, records, log });
+  const result = await setUp({
+    send: fetch,
+    env,
+    log,
+    haveCertificate:
+      existsSync(join(folder, 'origin', 'origin.pem')) && existsSync(join(folder, 'origin', 'origin.key')),
+  });
+  for (const [name, content] of Object.entries(result.files)) {
+    mkdirSync(join(folder, 'origin'), { recursive: true, mode: 0o700 });
+    writeFileSync(join(folder, name), content, { mode: 0o600 });
+    chmodSync(join(folder, name), 0o600);
+    log(`\nSaved deploy/${name}`);
+  }
   if (Object.keys(result.updates).length) {
     writeFileSync(envPath, setEnv(text, result.updates), { mode: 0o600 });
     chmodSync(envPath, 0o600);
-    log(`\nSaved to deploy/production.env: ${Object.keys(result.updates).join(', ')}`);
+    log(`Saved to deploy/production.env: ${Object.keys(result.updates).join(', ')}`);
   }
   if (result.waiting) {
-    await compare(zoneName, result.nameServers, records, log);
     log(`
-Cloudflare is not in charge of ${zoneName} yet. Before you change that:
-  1. In Vercel, open Domains, then ${zoneName}, and compare every DNS record with Cloudflare's DNS page.
-     Add any that are missing. A wildcard hides names from outside, so only Vercel's list is complete.
-  2. At Hostinger, open Domains, then ${zoneName}, then DNS / Nameservers, and set:
+Cloudflare is not in charge of ${env.DOMAIN} yet. At Hostinger, open the domain's nameservers and set:
        ${result.nameServers.join('\n       ')}
-  3. Wait for Cloudflare to say the domain is active, check your website and send a test email both ways,
-     then run this command again.`);
+Then wait until Cloudflare shows the site as Active (minutes to a few hours) and run this again.`);
   } else if (result.failed.length) {
     log(`\n${result.failed.length} step(s) need attention. Fix what they say and run this again.`);
     process.exitCode = 1;

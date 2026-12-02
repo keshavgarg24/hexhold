@@ -53,7 +53,7 @@ To run the production containers locally, see "Try the production containers" in
 | `DATABASE_URL` | embedded | PostgreSQL connection string. Required in production. |
 | `JWT_SECRET` | dev value | At least 32 characters. Required in production. |
 | `ALLOWED_ORIGINS` | same host | Sites allowed to open the live connection. |
-| `CLIENT_IP_HEADER` | unset | Trusted header with the visitor's address (`cf-connecting-ip` behind Cloudflare Tunnel). |
+| `CLIENT_IP_HEADER` | unset | Trusted header with the visitor's address (`cf-connecting-ip` behind Cloudflare). |
 | `TRUST_PROXY` | false | Read the client address from one trusted proxy. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | unset | Cloudflare bot check at sign-up and sign-in. |
 | `WORLD_DIR` | `apps/web/public/world` | The map files the server reads. |

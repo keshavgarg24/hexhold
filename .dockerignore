@@ -9,3 +9,6 @@ deploy/*.env
 .git
 **/*.log
 .claude
+# The phone app is built with Expo, not in this image.
+apps/mobile/**
+!apps/mobile/package.json
