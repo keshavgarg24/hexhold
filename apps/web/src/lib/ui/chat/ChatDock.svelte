@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { alerts } from '../../state/alerts.svelte';
   import { chatState } from '../../state/chat.svelte';
   import { ago } from '../../state/format';
   import { game } from '../../state/game.svelte';
@@ -28,6 +29,7 @@
   function toggle(open: boolean) {
     chatState.open = open;
     if (open) {
+      alerts.ask();
       if (chatState.active) void chatState.show(chatState.active);
       else void chatState.refresh();
     }
@@ -44,6 +46,7 @@
         {:else}
           <span><strong>Chat</strong><small>Rooms, banners, lounges and direct messages</small></span>
         {/if}
+        <button class="sound" aria-pressed={alerts.on} onclick={() => alerts.set(!alerts.on)} title="Message tone and notifications">{alerts.on ? 'Sound on' : 'Sound off'}</button>
         <button class="close" onclick={() => toggle(false)} aria-label="Close chat">×</button>
       </header>
       {#if chatState.error}<p class="problem" role="alert">{chatState.error}</p>{/if}
@@ -85,6 +88,8 @@
   header strong { font: 800 1.1rem var(--display); }
   small { color: var(--mist); font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .close, .back { border: 0; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+  .sound { border: 1px solid var(--mist); background: none; color: var(--mist); border-radius: 99px; padding: 2px 9px; font-size: 0.7rem; cursor: pointer; white-space: nowrap; }
+  .sound[aria-pressed='true'] { border-color: var(--gold); color: var(--gold); }
   .list { overflow-y: auto; display: grid; align-content: start; gap: 6px; flex: 1; min-height: 0; }
   h3 { font-size: 0.78rem; color: var(--mist); margin-top: 6px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: var(--panel-raised); border: 0; border-radius: 11px; padding: 9px 11px; cursor: pointer; }

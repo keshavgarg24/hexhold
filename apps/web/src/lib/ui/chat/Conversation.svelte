@@ -23,6 +23,7 @@
   let pinned = true;
 
   const page = $derived(chatState.page);
+  const waiting = $derived(chatState.pending.filter((p) => p.channel === chatState.active));
   const mine = $derived(game.self?.gameId ?? '');
   const announcement = $derived(
     game.room && chatState.active === `room:${game.room.id}` ? game.room.announcement : '',
@@ -45,6 +46,7 @@
   // New messages scroll into view only for someone already reading the end.
   $effect(() => {
     void page?.messages.at(-1)?.id;
+    void waiting.length;
     untrack(() => {
       if (pinned) void tick().then(() => log?.scrollTo({ top: log.scrollHeight }));
     });
@@ -68,16 +70,23 @@
   function submit(event?: SubmitEvent) {
     event?.preventDefault();
     const body = draft.trim();
-    if (!body || busy) return;
-    void run(async () => {
-      if (editing) {
-        await chatState.edit(editing, body);
+    if (!body) return;
+    if (editing) {
+      const message = editing;
+      if (busy) return;
+      void run(async () => {
+        await chatState.edit(message, body);
         editing = null;
-      } else {
-        pinned = true;
-        await chatState.post(body);
-      }
-      draft = '';
+        draft = '';
+      });
+      return;
+    }
+    pinned = true;
+    draft = '';
+    chatState.post(body).catch((failure: Error) => {
+      // Nothing typed is lost: it goes back in the box unless something new is there.
+      draft ||= body;
+      game.notify(failure.message, 'bad');
     });
   }
 
@@ -188,7 +197,14 @@
       </div>
     </li>
   {:else}
-    <li class="center muted">{chatState.loading ? 'Loading' : 'No messages yet. Say the first thing.'}</li>
+    {#if !waiting.length}
+      <li class="center muted">{chatState.loading ? 'Loading' : 'No messages yet. Say the first thing.'}</li>
+    {/if}
+  {/each}
+  {#each waiting as item (item.key)}
+    <li class="own waiting">
+      <div class="bubble"><p>{item.body}</p><small>Sending</small></div>
+    </li>
   {/each}
 </ol>
 
@@ -220,8 +236,8 @@
     {/if}
     <div class="compose">
       <button class="piece" type="button" aria-pressed={picking} onclick={showEmotes} title="Perform an emote on the map">Emote</button>
-      <textarea bind:this={input} bind:value={draft} onkeydown={keys} oninput={() => chatState.sendTyping()} maxlength={CHAT_MAX} rows="1" placeholder={page?.slowSeconds ? `Slow mode: one message every ${page.slowSeconds}s` : 'Message, @name to mention'} aria-label="Message"></textarea>
-      <button class="piece gold" type="submit" disabled={busy || !draft.trim()}>{editing ? 'Save' : 'Send'}</button>
+      <textarea bind:this={input} bind:value={draft} onkeydown={keys} oninput={() => chatState.sendTyping()} maxlength={CHAT_MAX} rows="1" placeholder={page?.slowSeconds ? `Message (every ${page.slowSeconds}s)` : 'Message'} aria-label="Message"></textarea>
+      <button class="piece gold" type="submit" disabled={(editing !== null && busy) || !draft.trim()}>{editing ? 'Save' : 'Send'}</button>
     </div>
     {#if draft.length > CHAT_MAX - 80}<small>{CHAT_MAX - draft.length} characters left</small>{/if}
   </form>
@@ -235,8 +251,11 @@
   li.chosen { content-visibility: visible; }
   .center { display: block; text-align: center; }
   .face { border: 0; background: none; padding: 0; cursor: pointer; line-height: 0; }
-  .bubble { background: var(--panel-raised); border-left: 4px solid var(--cloth); border-radius: 4px 11px 11px 4px; padding: 6px 9px; font-size: 0.85rem; min-width: 0; }
-  li.own .bubble { background: #24516d; }
+  li.own { grid-template-columns: 1fr; justify-items: end; padding-left: 34px; }
+  li.own .face { display: none; }
+  .bubble { justify-self: start; max-width: 100%; background: var(--panel-raised); border-left: 3px solid var(--cloth); border-radius: 6px 16px 16px 16px; padding: 7px 11px; font-size: 0.88rem; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); }
+  li.own .bubble { justify-self: end; background: #28607f; border-left: 0; border-radius: 16px 6px 16px 16px; }
+  li.waiting .bubble { opacity: 0.65; }
   header { display: flex; gap: 6px; align-items: baseline; }
   header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { background: var(--gold); color: var(--deep); border-radius: 99px; padding: 0 6px; font-size: 0.64rem; font-weight: 800; }
@@ -260,5 +279,6 @@
   .emotes { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow-y: auto; }
   .emotes button { border: 0; background: var(--panel-raised); border-radius: 8px; padding: 3px; cursor: pointer; }
   .compose { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: end; }
-  textarea { resize: none; field-sizing: content; max-height: 110px; min-height: 38px; }
+  textarea { resize: none; field-sizing: content; max-height: 110px; min-height: 42px; border-radius: 20px; padding: 10px 14px; min-width: 0; }
+  @media (max-width: 760px) { textarea { font-size: 16px; } .compose .piece { min-height: 42px; } }
 </style>

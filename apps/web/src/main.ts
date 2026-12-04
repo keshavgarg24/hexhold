@@ -1,5 +1,6 @@
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
+import { parseRoomLink } from '@hexhold/shared';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './app.css';
@@ -18,6 +19,15 @@ const roomCode = url.searchParams.get('join')?.toUpperCase();
 if (roomCode && /^[A-Z0-9]{8}$/.test(roomCode)) {
   game.roomInvite = roomCode;
   url.searchParams.delete('join');
+  history.replaceState(null, '', url);
+}
+
+// A shared room or invite address: remembered, then the address bar goes back to the map.
+const linked = parseRoomLink(url.pathname);
+if (linked) {
+  if ('room' in linked) game.roomLink = linked.room;
+  else game.roomInvite = linked.code;
+  url.pathname = '/';
   history.replaceState(null, '', url);
 }
 

@@ -14,7 +14,7 @@
   let refusal = $state<string | null>(null);
   let draft = $state('');
   let error = $state('');
-  let busy = $state(false);
+  let sending = $state('');
 
   async function load() {
     try {
@@ -37,21 +37,24 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!draft.trim() || busy) return;
-    busy = true;
+    const body = draft.trim();
+    if (!body || sending) return;
+    sending = body;
+    draft = '';
     try {
-      messages = [...messages, await api.send(gameId, draft)];
-      draft = '';
+      messages = [...messages, await api.send(gameId, body)];
       error = '';
     } catch (failure) {
+      draft ||= body;
       error = (failure as Error).message;
     } finally {
-      busy = false;
+      sending = '';
     }
   }
 
   const pinToEnd = (node: HTMLElement) => {
     void messages.length;
+    void sending;
     node.scrollTop = node.scrollHeight;
   };
 </script>
@@ -66,8 +69,9 @@
       <time>{ago(message.at, game.now)}</time>
     </li>
   {:else}
-    <li class="muted">No messages yet.</li>
+    {#if !sending}<li class="muted">No messages yet.</li>{/if}
   {/each}
+  {#if sending}<li class="mine"><p>{sending}</p><time>Sending</time></li>{/if}
 </ol>
 
 {#if error}<p class="problem" role="alert">{error}</p>{/if}
@@ -76,7 +80,7 @@
 {:else if other}
   <form onsubmit={submit}>
     <input bind:value={draft} maxlength={MESSAGE_MAX} placeholder="Write a message" aria-label="Message" />
-    <button class="piece gold" disabled={busy || !draft.trim()}>Send</button>
+    <button class="piece gold" disabled={!!sending || !draft.trim()}>Send</button>
   </form>
 {/if}
 

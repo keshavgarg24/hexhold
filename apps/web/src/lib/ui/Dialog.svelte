@@ -37,6 +37,7 @@
     width: min(460px, calc(100% - 24px));
     max-height: calc(100dvh - 32px);
     border-radius: 20px;
+    overflow-x: hidden;
     box-shadow: var(--extrude);
   }
 
@@ -47,6 +48,7 @@
   .sheet {
     padding: 20px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
 

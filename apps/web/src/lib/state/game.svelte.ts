@@ -30,6 +30,7 @@ import {
   regenerate,
   titleFor,
 } from '@hexhold/shared';
+import { alerts } from './alerts.svelte';
 import { worldData } from './world.svelte';
 
 export interface Notice {
@@ -87,6 +88,10 @@ class Game {
   invite = $state<string | null>(null);
   /** An invite code to a room, taken from the link that opened the app. */
   roomInvite = $state<string | null>(null);
+  /** A room named by the link that opened the app. */
+  roomLink = $state<string | null>(null);
+  /** Counts up each time the room's shared music changes. */
+  musicSignal = $state(0);
   now = $state(Date.now());
 
   /** Only the parts of the world currently on screen. */
@@ -363,6 +368,7 @@ class Game {
         this.unread++;
         this.inbox = { from: message.from.gameId, at: message.message.at };
         this.notify(`New message from ${message.from.name}`, 'info', { gameId: message.from.gameId });
+        alerts.message(message.from.name, 'Sent you a message', `dm:${message.from.gameId}`);
         break;
       case 'notice':
         this.notify(message.text, message.tone, { cell: message.cell, gameId: message.gameId });
@@ -386,6 +392,9 @@ class Game {
         break;
       case 'focus':
         this.focusing = message.peers;
+        break;
+      case 'music':
+        this.musicSignal++;
         break;
       case 'sprint':
         this.sprintSignal++;

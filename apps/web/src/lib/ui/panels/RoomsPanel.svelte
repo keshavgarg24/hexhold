@@ -9,6 +9,8 @@
     type RoomSummary,
     VERIFICATIONS,
     VISIBILITIES,
+    inviteLink,
+    roomLink,
   } from '@hexhold/shared';
   import RoomArt from '../rooms/RoomArt.svelte';
   import RoomWizard from '../rooms/RoomWizard.svelte';
@@ -25,6 +27,11 @@
   const SORT_NAMES: Record<DirectorySort, string> = { active: 'Most active', new: 'Newest', members: 'Largest' };
 
   let view = $state<'mine' | 'browse' | 'create'>('mine');
+  /** The room a shared link points to. */
+  let linked = $state.raw<RoomSummary | null>(null);
+  /** What the player came to do, for suggesting rooms. */
+  let doing = $state('');
+  let suggested = $state.raw<RoomSummary[] | null>(null);
   let mine = $state.raw<RoomSummary[] | null>(null);
   let directory = $state.raw<RoomPage | null>(null);
   let search = $state({ q: '', purpose: '', sort: 'active' as DirectorySort });
@@ -49,6 +56,37 @@
     }
   }
   void load();
+
+  const wanted = game.roomLink;
+  if (wanted) {
+    api
+      .roomPreview(wanted)
+      .then((room) => (linked = room))
+      .catch((failure: Error) => (error = failure.message));
+  }
+
+  async function suggest(purpose: string) {
+    doing = purpose;
+    suggested = null;
+    await run(async () => {
+      const found = await api.directory({ q: '', purpose, sort: 'active', page: 0 });
+      const open = found.rooms.filter((r) => !r.isMember && r.members < r.rules.maxPlayers);
+      // The busiest of each kind: ones to walk into, and ones to ask to join.
+      suggested = [
+        ...open.filter((r) => r.visibility === 'public').slice(0, 2),
+        ...open.filter((r) => r.visibility === 'request').slice(0, 2),
+      ];
+    });
+  }
+
+  async function copy(text: string, done: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      game.notify(done, 'good');
+    } catch {
+      game.notify(`Copying is blocked here: ${text}`, 'info');
+    }
+  }
 
   // Waits for a pause in typing before searching.
   $effect(() => {
@@ -96,15 +134,8 @@
     note = '';
     game.notify('Your request is waiting for the owner.', 'good');
     if (directory) directory = { ...directory, rooms: directory.rooms.map((r) => (r.id === result.id ? result : r)) };
-  }
-
-  async function copyInvite(room: RoomSummary) {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}/?join=${room.code}`);
-      game.notify('Invite link copied.', 'good');
-    } catch {
-      game.notify(`Copying is blocked here. The code is ${room.code}.`, 'info');
-    }
+    if (linked?.id === result.id) linked = result;
+    if (suggested) suggested = suggested.map((r) => (r.id === result.id ? result : r));
   }
 
   const describeMap = (room: RoomSummary) => {
@@ -118,7 +149,7 @@
 
 <div class="row" role="group" aria-label="Rooms">
   <button class="piece" aria-pressed={view === 'mine'} onclick={() => (view = 'mine')} disabled={!game.self}>My rooms</button>
-  <button class="piece" aria-pressed={view === 'browse'} onclick={() => (view = 'browse')}>Browse public</button>
+  <button class="piece" aria-pressed={view === 'browse'} onclick={() => (view = 'browse')}>Find rooms</button>
   <button class="piece" aria-pressed={view === 'create'} onclick={() => (view = 'create')} disabled={!game.self}>Create</button>
 </div>
 {#if error}<p class="problem" role="alert">{error}</p>{/if}
@@ -131,6 +162,38 @@
   <p class="muted">{describeMap(room)}. {count(room.members, 'member')}, {room.online} online. {VERIFICATIONS[room.verification].name}.{room.owner && !room.isOwner ? ` Run by ${room.owner.name}.` : ''}</p>
   {#if room.description}<p>{room.description}</p>{/if}
 {/snippet}
+
+{#snippet entry(room: RoomSummary)}
+  <div class="row">
+    {#if room.isMember}
+      <button class="piece gold" disabled={here === room.id} onclick={() => go(room.id)}>{here === room.id ? 'You are here' : 'Enter'}</button>
+    {:else if room.requested}
+      <span class="chip">Waiting for approval</span>
+    {:else if room.members >= room.rules.maxPlayers}
+      <span class="chip">Full</span>
+    {:else if room.visibility === 'request' && asking !== room.id}
+      <button class="piece" disabled={!game.self} onclick={() => ((asking = room.id), (note = ''))}>Ask to join</button>
+    {:else if room.visibility === 'public'}
+      <button class="piece gold" disabled={!game.self || busy} onclick={() => run(() => join(room))}>Join</button>
+    {/if}
+  </div>
+  {#if asking === room.id}
+    <form class="join" onsubmit={(e) => { e.preventDefault(); void run(() => join(room)); }}>
+      <input bind:value={note} maxlength="200" placeholder="A word to the owner (optional)" aria-label="Message to the owner" />
+      <button class="piece gold" disabled={busy}>Send</button>
+    </form>
+  {/if}
+{/snippet}
+
+{#if linked}
+  <ul class="tile-list">
+    <li class="linked">
+      <small>Opened from a link</small>
+      {@render card(linked)}
+      {@render entry(linked)}
+    </li>
+  </ul>
+{/if}
 
 {#if view === 'mine'}
   {#if currentRoom() !== PUBLIC_ROOM_ID}
@@ -151,7 +214,8 @@
           <button class="piece gold" disabled={here === room.id} onclick={() => go(room.id)}>{here === room.id ? 'You are here' : 'Enter'}</button>
           <button class="piece" onclick={() => (closePanel(), chatState.show(`room:${room.id}`))}>Chat</button>
           {#if room.role === 'owner' || room.role === 'moderator'}<button class="piece" onclick={() => openPanel('manage', room.id)}>Manage</button>{/if}
-          {#if room.code}<button class="piece" onclick={() => copyInvite(room)}>Invite ({room.code})</button>{/if}
+          {#if room.code}<button class="piece" onclick={() => copy(inviteLink(room.code!), 'Invite link copied.')}>Invite ({room.code})</button>{/if}
+          {#if room.visibility !== 'private'}<button class="piece" onclick={() => copy(roomLink(room.id), 'Room link copied.')}>Copy link</button>{/if}
           {#if !room.isOwner}
             {#if confirming === room.id}
               <button class="piece danger" disabled={busy} onclick={() => run(async () => { await api.leaveRoom(room.id); confirming = null; if (here === room.id) go(PUBLIC_ROOM_ID); else await load(); })}>Really leave</button>
@@ -168,7 +232,21 @@
     {/each}
   </ul>
 {:else if view === 'browse'}
-  <input bind:value={search.q} oninput={() => (page = 0)} maxlength="40" placeholder="Search public rooms" aria-label="Search public rooms" />
+  <p class="muted">What are you here to do? Pip will point you to a busy room.</p>
+  <div class="chips">
+    {#each PURPOSE_IDS as id (id)}<button class="piece" aria-pressed={doing === id} onclick={() => suggest(id)}>{PURPOSES[id].name}</button>{/each}
+  </div>
+  {#if doing}
+    <ul class="tile-list">
+      {#each suggested ?? [] as room (room.id)}
+        <li>{@render card(room)}{@render entry(room)}</li>
+      {:else}
+        <li class="muted">{suggested ? 'No room for that yet. Create the first one.' : 'Looking'}</li>
+      {/each}
+    </ul>
+  {/if}
+  <h3>All rooms</h3>
+  <input bind:value={search.q} oninput={() => (page = 0)} maxlength="40" placeholder="Search public and private rooms" aria-label="Search public and private rooms" />
   <div class="filters">
     <select bind:value={search.purpose} onchange={() => (page = 0)} aria-label="Kind of room">
       <option value="">Every kind</option>
@@ -183,25 +261,7 @@
     {#each directory?.rooms ?? [] as room (room.id)}
       <li>
         {@render card(room)}
-        <div class="row">
-          {#if room.isMember}
-            <button class="piece gold" disabled={here === room.id} onclick={() => go(room.id)}>{here === room.id ? 'You are here' : 'Enter'}</button>
-          {:else if room.requested}
-            <span class="chip">Waiting for approval</span>
-          {:else if room.members >= room.rules.maxPlayers}
-            <span class="chip">Full</span>
-          {:else if room.visibility === 'request' && asking !== room.id}
-            <button class="piece" disabled={!game.self} onclick={() => ((asking = room.id), (note = ''))}>Ask to join</button>
-          {:else if room.visibility === 'public'}
-            <button class="piece gold" disabled={!game.self || busy} onclick={() => run(() => join(room))}>Join</button>
-          {/if}
-        </div>
-        {#if asking === room.id}
-          <form class="join" onsubmit={(e) => { e.preventDefault(); void run(() => join(room)); }}>
-            <input bind:value={note} maxlength="200" placeholder="A word to the owner (optional)" aria-label="Message to the owner" />
-            <button class="piece gold" disabled={busy}>Send</button>
-          </form>
-        {/if}
+        {@render entry(room)}
       </li>
     {:else}
       <li class="muted">{directory ? (search.q || search.purpose ? 'No public room matches. Try another word, or create it.' : 'No public rooms yet. Yours could be the first.') : 'Searching'}</li>
@@ -219,6 +279,8 @@
 {/if}
 
 <style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .linked { border: 2px solid var(--gold); }
   .head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
   .head span { display: grid; }
   .head small { color: var(--mist); }

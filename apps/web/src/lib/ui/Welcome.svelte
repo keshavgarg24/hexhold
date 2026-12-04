@@ -124,10 +124,22 @@
       </button>
     </form>
     <button class="link" onclick={ontour}>Show me around first</button>
+    <p class="by"><a href="https://github.com/keshavgarg24/hexhold/releases/latest" target="_blank" rel="noopener">Get the Android app</a> (coming soon to the Play Store). Made by <a href="https://keshavgarg.com" target="_blank" rel="noopener">keshavgarg.com</a></p>
   {/if}
 </section>
 
 <style>
+  .by {
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--mist);
+    opacity: 0.75;
+  }
+
+  .by a {
+    color: inherit;
+  }
+
   .welcome {
     width: 100%;
     flex: 0 1 auto;

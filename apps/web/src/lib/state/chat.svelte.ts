@@ -6,6 +6,7 @@ import {
   MAX_OPEN_CHANNELS,
   type ServerMessage,
 } from '@hexhold/shared';
+import { alerts } from './alerts.svelte';
 import { api } from './api';
 import { game } from './game.svelte';
 import { send } from './socket';
@@ -23,6 +24,9 @@ class ChatState {
   loading = $state(false);
   error = $state('');
   replyTo = $state.raw<ChatMessage | null>(null);
+  /** Messages on their way to the server, shown at once. */
+  pending = $state.raw<readonly { key: number; channel: string; body: string }[]>([]);
+  private sent = 0;
   private typists = $state.raw<ReadonlyMap<string, { name: string; until: number }>>(new Map());
   private serial = 0;
   private typingSentAt = 0;
@@ -36,6 +40,7 @@ class ChatState {
     this.active = null;
     this.page = null;
     this.replyTo = null;
+    this.pending = [];
   }
 
   /** Fetches the list of conversations and asks to hear them. */
@@ -97,10 +102,25 @@ class ChatState {
   }
 
   async post(body: string) {
-    if (!this.active) return;
-    const message = await api.chatPost(this.active, body, this.replyTo?.id ?? null);
+    const channel = this.active;
+    if (!channel) return;
+    const replyTo = this.replyTo;
+    const key = ++this.sent;
     this.replyTo = null;
-    this.put(message);
+    this.pending = [...this.pending, { key, channel, body }];
+    try {
+      this.put(await api.chatPost(channel, body, replyTo?.id ?? null));
+    } catch (failure) {
+      this.replyTo = replyTo;
+      throw failure;
+    } finally {
+      this.settle((p) => p.key === key);
+    }
+  }
+
+  private settle(done: (p: { key: number; channel: string; body: string }) => boolean) {
+    const at = this.pending.findIndex(done);
+    if (at >= 0) this.pending = this.pending.filter((_, i) => i !== at);
   }
 
   async edit(message: ChatMessage, body: string) {
@@ -155,6 +175,13 @@ class ChatState {
       const showing = this.open && this.active === channel;
       const known = this.page?.messages.some((m) => m.id === id);
       this.put(message.message);
+      // The live copy can arrive before the reply to our own request.
+      if (own) this.settle((p) => p.channel === channel && p.body === message.message.body);
+      // Lounges are public chatter, so only your own rooms and banners call for attention.
+      if (!own && !known && !channel.startsWith('lounge:') && !(showing && !document.hidden)) {
+        const name = this.channels.find((c) => c.id === channel)?.name ?? 'Chat';
+        alerts.message(name, `New message from ${author.name}`, channel);
+      }
       this.typists = new Map([...this.typists].filter(([key]) => key !== author.gameId));
       if (showing) this.seen();
       this.channels = this.channels.map((c) =>
@@ -173,6 +200,7 @@ class ChatState {
       });
     } else if (message.type === 'chat.mention') {
       game.notify(`${message.from} mentioned you: ${message.excerpt}`, 'info');
+      alerts.message(`${message.from} mentioned you`, message.excerpt, message.channel);
     }
   }
 }

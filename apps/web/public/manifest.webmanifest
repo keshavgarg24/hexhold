@@ -1,6 +1,6 @@
 {
   "name": "holdyour.space",
-  "short_name": "holdyour.space",
+  "short_name": "space",
   "description": "Hold your ground on the real Earth.",
   "start_url": "/",
   "display": "standalone",

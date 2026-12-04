@@ -150,6 +150,8 @@
   Hexagons: H3.
 </p>
 
+<p class="muted">Made by <a href="https://keshavgarg.com" target="_blank" rel="noopener">keshavgarg.com</a></p>
+
 <style>
   a.piece {
     text-align: center;

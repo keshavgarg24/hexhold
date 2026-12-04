@@ -2,6 +2,7 @@ import type {
   Account,
   Avatar,
   Buddy,
+  Castle,
   ChatChannel,
   ChatMessage,
   ChatPage,
@@ -24,6 +25,7 @@ import type {
   PurposeId,
   ReviewVerdict,
   RoomAdmin,
+  RoomMusicState,
   RoomPage,
   RoomRules,
   RoomSettings,
@@ -233,5 +235,16 @@ export const api = {
     request<FocusSession>('POST', `/rooms/${id(roomId)}/sprint/join`, { goal, taskId: null }),
   endSprint: (roomId: string) => request<SprintBoard>('POST', `/rooms/${id(roomId)}/sprint/end`),
   heat: (roomId: string) => request<HeatRow[]>('GET', `/rooms/${id(roomId)}/heat`),
+  roomPreview: (roomId: string) => request<RoomSummary>('GET', `/rooms/${id(roomId)}/preview`),
+  roomMusic: (roomId: string) => request<RoomMusicState>('GET', `/rooms/${id(roomId)}/music`),
+  setRoomMusic: (roomId: string, url: string) =>
+    request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music`, { url }),
+  setMusicAccess: (roomId: string, everyone: boolean) =>
+    request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music/access`, { everyone }),
+  castles: () => request<Castle[]>('GET', '/me/castles'),
+  ask: (question: string) =>
+    request<{ answer: string; sources: { id: string; title: string }[] }>('POST', '/guide/ask', {
+      question,
+    }),
   focusHeat: () => request<[number, number, number][]>('GET', '/heat/focus'),
 };

@@ -243,7 +243,7 @@ export async function setUp({ send, env, log, makeCsr = openSslCsr, haveCertific
       {
         description: `${MINE} block private and scanner addresses`,
         expression:
-          '(http.request.uri.path eq "/metrics" or starts_with(http.request.uri.path, "/api/ops") or ends_with(http.request.uri.path, ".php") or contains(http.request.uri.path, "/.env") or contains(http.request.uri.path, "/.git") or contains(http.request.uri.path, "/wp-"))',
+          '(http.request.uri.path eq "/metrics" or starts_with(http.request.uri.path, "/api/ops") or ends_with(http.request.uri.path, ".php") or http.request.uri.path contains "/.env" or http.request.uri.path contains "/.git" or http.request.uri.path contains "/wp-")',
         action: 'block',
         enabled: true,
       },

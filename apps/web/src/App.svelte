@@ -33,6 +33,7 @@
   import TileCard from './lib/ui/TileCard.svelte';
   import Tour from './lib/ui/Tour.svelte';
   import Welcome from './lib/ui/Welcome.svelte';
+  import Companions from './lib/ui/Companions.svelte';
 
   let map = $state<ReturnType<typeof WorldMap>>();
   let account = $state<Account | null>(null);
@@ -50,7 +51,7 @@
     untrack(() => {
       if (!id) return focusState.reset();
       void focusState.load();
-      if (game.roomInvite) openPanel('rooms');
+      if (game.roomInvite || game.roomLink) openPanel('rooms');
     });
   });
 
@@ -60,6 +61,9 @@
       untrack(() => void tour.syncWithAccount());
     } else if (game.status === 'online') hasSession = token.get() !== null;
   });
+
+  // Someone without an account can still see the room a link points to.
+  if (game.roomLink) openPanel('rooms');
 
   // The privacy and terms pages link straight to the report form.
   const asked = new URL(location.href);
@@ -157,6 +161,8 @@
   {/if}
 
   {#if support.open}<SupportDialog />{/if}
+
+  <Companions />
 
   <Eggs bind:parchment taps={crestTaps} />
 </main>

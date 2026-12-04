@@ -85,9 +85,11 @@
 </Dialog>
 
 <style>
-  .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; justify-items: center; }
+  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; justify-items: center; }
   .figures button { border: 3px solid transparent; border-radius: 18px; background: var(--panel-raised); padding: 6px; cursor: pointer; line-height: 0; }
   .figures button[aria-checked='true'] { border-color: var(--gold); }
+  .figures button { min-width: 0; max-width: 100%; }
+  .figures :global(svg) { max-width: 100%; height: auto; }
   .uses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .uses button[aria-checked='true'] { background: var(--gold); color: var(--deep); }
   .goal { display: flex; gap: 14px; align-items: center; }

@@ -1,5 +1,5 @@
 // Keeps the map tiles and built files on the device, so repeat visits load fast.
-const CACHE = 'hexhold-v3';
+const CACHE = 'hexhold-v4';
 const LIMIT = 1600;
 
 self.addEventListener('install', () => self.skipWaiting());
