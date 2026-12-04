@@ -24,3 +24,10 @@ deploy/ops.sh
 # Private deployment and operations guides.
 docs/DEPLOY.md
 docs/OPERATIONS.md
+# Native projects made by `expo prebuild`.
+apps/mobile/android/
+apps/mobile/ios/
+# Firebase settings for this copy of the app; download from the Firebase console.
+apps/mobile/google-services.json
+*.keystore
+*.jks
