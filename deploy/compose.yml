@@ -33,6 +33,7 @@ services:
       SIGNUP_WORK_BITS: ${SIGNUP_WORK_BITS:-16}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       OPS_TOKEN: ${OPS_TOKEN:-}
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
       NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-768}
     volumes:
       - ${WORLD_PATH:-./world}:/world:ro
@@ -99,6 +100,8 @@ services:
 
   backup:
     image: postgres:17-alpine
+    # The server's own sign-in user, so it can read the backups to restore or copy them.
+    user: "1000:1000"
     restart: unless-stopped
     logging: *logging
     environment:

@@ -15,3 +15,12 @@ deploy/origin/
 *.pem
 *.key
 deploy/certs/
+# Local-only deployment scripts — run from your computer, never from CI.
+deploy/ship.sh
+deploy/aws-setup.sh
+deploy/init-env.sh
+deploy/cloudflare-ips.sh
+deploy/ops.sh
+# Private deployment and operations guides.
+docs/DEPLOY.md
+docs/OPERATIONS.md

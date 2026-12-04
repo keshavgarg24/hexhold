@@ -8,7 +8,7 @@ One app for iPhone and Android, built with React Native and Expo, in `apps/mobil
 
 **Proven to compile, not to run:** both native bundles (iOS and Android, Hermes bytecode) build with `expo export`. The native map, the offline world pack, push notifications and the h3 text-decoder shim have **never run on a real phone or simulator**.
 
-**Not built yet:** the live territory game on the map (the hexagons, claiming, energy and supply), room management (members, rules, history), the Turnstile web-view page for sign-up, avatar and banner editors, standings, and the language option. The map today is a fast relief map with search and Find me.
+**Not built yet:** the live territory game on the map (the hexagons, claiming, energy and supply), room management (members, rules, history), avatar and banner editors, standings, and the language option. The map today is a fast relief map with search and Find me.
 
 ## What gives it the same look as the website
 
@@ -67,7 +67,7 @@ Built = in the app now. Planned = not started.
 
 - **The hexagon library on Hermes:** it crashes on load there ([report](https://github.com/uber/h3-js/issues/203)). A small replacement for the missing text decoder is in place and unit-tested in Node, **but not on a phone**. Test this first.
 - **Drawing thousands of hexagons natively:** unproven; the plan is to draw only the visible area as one layer.
-- **Bot check on sign-up:** the server's Cloudflare Turnstile check needs a page the app can show in a web view; that page is not built, so sign-up works only where Turnstile is off. Next to build.
+- **Bot check:** sign-up, sign-in and reports show Cloudflare Turnstile in a web view (`src/ui/HumanCheck.tsx`) when the server asks for it. It type-checks but has **not run on a phone**.
 - **Presence checks in the background:** depend on push delivery, which phones may delay.
 - **Stores:** account deletion in the app (done), reporting and blocking of user content (partly), an 18+ rating, and the name: another app called holdyour.space exists on Google Play. A personal Google Play account may need 12 testers for 14 days before release.
 - **Costs:** Apple's developer programme and Google's one-time fee, both paid by you; Expo's free plan covers builds with a queue.

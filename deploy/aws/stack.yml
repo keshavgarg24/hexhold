@@ -16,11 +16,12 @@ Parameters:
     AllowedValues: [t4g.small, t4g.medium, c7g.medium, m7g.medium, c7g.large]
   DiskGiB:
     Type: Number
-    Default: 20
+    Default: 30
     MinValue: 20
   UbuntuImage:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+    # A fixed image, never "latest": a new image ID would make CloudFormation replace the server.
+    # aws-setup.sh picks one for a new server and passes the same one on every later run.
+    Type: AWS::EC2::Image::Id
 
   AlertEmail:
     Type: String
@@ -123,10 +124,11 @@ Resources:
           set -euxo pipefail
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
-          apt-get install -y docker.io docker-compose-v2 unattended-upgrades rsync
+          apt-get install -y docker.io docker-compose-v2 docker-buildx unattended-upgrades rsync
           systemctl enable --now docker
           usermod -aG docker ubuntu
-          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          # Generous, because the app image is built on this machine while it keeps serving.
+          fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
           echo '/swapfile none swap sw 0 0' >> /etc/fstab
           printf 'PasswordAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/00-hexhold.conf
           systemctl restart ssh
