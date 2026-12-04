@@ -12,6 +12,7 @@ export * from './landfall';
 export * from './legal';
 export * from './lifeline';
 export * from './mapgen';
+export * from './music';
 export * from './places';
 export * from './profile';
 export * from './progression';

@@ -141,8 +141,11 @@ export function toRules(room: RoomRules): Rules {
 
 export const VISIBILITIES = {
   public: { name: 'Public', about: 'Listed for everyone. Anyone can join straight away.' },
-  request: { name: 'Public, by approval', about: 'Listed for everyone. You approve each person who asks.' },
-  private: { name: 'Private', about: 'Not listed. Only people with the invite code can join.' },
+  request: {
+    name: 'Private, by request',
+    about: 'People can find it in search and ask to join. You approve each one.',
+  },
+  private: { name: 'Hidden', about: 'Not listed. Only people with the invite code or link can join.' },
 } as const;
 export type Visibility = keyof typeof VISIBILITIES;
 const visibility = z.enum(['public', 'request', 'private']);

@@ -204,6 +204,8 @@ export type ServerMessage =
       hovers: { name: string; color: string; playerId: string; cell: string }[];
     }
   | { type: 'shout'; shout: Shout }
+  /** The room's shared music changed; fetch it again. */
+  | { type: 'music' }
   /** The room's pinned note changed. */
   | { type: 'announcement'; text: string }
   | { type: 'chat.message'; message: ChatMessage }
