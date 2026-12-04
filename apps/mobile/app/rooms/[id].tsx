@@ -1,4 +1,4 @@
-import { PURPOSES, type Sprint, VISIBILITIES } from '@hexhold/shared';
+import { PURPOSES, type Sprint, VISIBILITIES, inviteLink, roomLink } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,6 +16,7 @@ import {
   Header,
   ListRow,
   Load,
+  MusicCard,
   Row,
   Screen,
   Section,
@@ -127,6 +128,15 @@ export default function RoomDetail() {
     refetchInterval: 15_000,
     enabled: !!room.data?.isMember,
   });
+  const enter = useMutation({
+    mutationFn: () => api.joinListed(id),
+    onSuccess: async (joined) => {
+      toast(joined.isMember ? `You joined ${joined.name}` : 'Your request was sent', 'good');
+      await client.invalidateQueries({ queryKey: ['room', id] });
+      await client.invalidateQueries({ queryKey: ['rooms'] });
+    },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not join.', 'bad'),
+  });
   const leave = useMutation({
     mutationFn: () => api.leaveRoom(id),
     onSuccess: async () => {
@@ -217,13 +227,22 @@ export default function RoomDetail() {
                         icon="share-outline"
                         onPress={() =>
                           void Share.share({
-                            message: `Join ${r.name} on holdyour.space with the code ${r.code}`,
+                            message: `Join ${r.name} on holdyour.space: ${inviteLink(r.code ?? '')}`,
                           })
                         }
                         style={{ flex: 1 }}
                       />
                     </Row>
                   </Card>
+                ) : null}
+                <MusicCard roomId={id} />
+                {r.visibility !== 'private' ? (
+                  <Button
+                    label="Share the room link"
+                    variant="secondary"
+                    icon="link"
+                    onPress={() => void Share.share({ message: roomLink(r.id) })}
+                  />
                 ) : null}
                 {sprint.data?.past.length ? (
                   <Section title="Recent sprints">
@@ -259,7 +278,16 @@ export default function RoomDetail() {
                 )}
               </>
             ) : (
-              <T v="small">Join this room from Discover to see its sprints and chat.</T>
+              <>
+                <Button
+                  label={r.requested ? 'Request sent' : r.visibility === 'request' ? 'Ask to join' : 'Join'}
+                  icon="enter"
+                  disabled={r.requested || r.visibility === 'private'}
+                  loading={enter.isPending}
+                  onPress={() => enter.mutate()}
+                />
+                <T v="small">Join this room to see its sprints, music and chat.</T>
+              </>
             )}
           </>
         )}

@@ -1,6 +1,7 @@
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Text, TSpan } from 'react-native-svg';
+import { fonts } from '../theme';
 
-/** The keep inside a hexagon: the same mark as the website, drawn in vectors so it is sharp at any size. */
+/** "holdyour." inside a hexagon: the same mark as the website and the app icon. */
 export function Logo({ size = 64, flag = '#f5b841' }: { size?: number; flag?: string }) {
   return (
     <Svg
@@ -8,20 +9,22 @@ export function Logo({ size = 64, flag = '#f5b841' }: { size?: number; flag?: st
       height={size}
       viewBox="0 0 64 64"
       accessibilityRole="image"
-      accessibilityLabel="holdyour.space"
+      accessibilityLabel="holdyour."
     >
       <Path
-        d="M32 2 58 17v30L32 62 6 47V17z"
+        d="M32 3 57 17.5v29L32 61 7 46.5v-29z"
         fill="#10283b"
         stroke="#f5b841"
-        strokeWidth={3.5}
+        strokeWidth={3}
         strokeLinejoin="round"
       />
-      <Path d="M18 49V27h5v5h5v-5h8v5h5v-5h5v22L32 55z" fill="#f8f1dc" />
-      <Path d="M32 55V32h4v-5h5v5v-5h5v22z" fill="#d9cdae" />
-      <Path d="m32 35.5 5.2 3v6l-5.2 3-5.2-3v-6z" fill="#10283b" />
-      <Path d="M32 27V10" stroke="#f8f1dc" strokeWidth={2.4} strokeLinecap="round" />
-      <Path d="m33 10 13 5-13 5z" fill={flag} />
+      <Text x={32} y={30} textAnchor="middle" fontFamily={fonts.display} fontSize={16} fill="#f8f1dc">
+        hold
+      </Text>
+      <Text x={32} y={44} textAnchor="middle" fontFamily={fonts.display} fontSize={16} fill="#f8f1dc">
+        your
+        <TSpan fill={flag}>.</TSpan>
+      </Text>
     </Svg>
   );
 }

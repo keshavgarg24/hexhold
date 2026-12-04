@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { ApiError, api } from '../../src/api/client';
+import { putMessage, view } from '../../src/game/live';
 import { ago } from '../../src/lib/format';
 import { useLayout } from '../../src/lib/layout';
 import { useSession } from '../../src/state/session';
@@ -17,6 +18,7 @@ import {
   ListSkeleton,
   Notice,
   Row,
+  Sending,
   T,
   ask,
   presentSheet,
@@ -162,7 +164,8 @@ export default function Conversation() {
   const page = useQuery({
     queryKey: ['chat', channel],
     queryFn: () => api.chatPage(channel),
-    refetchInterval: 4_000,
+    // New messages arrive over the live connection; this only covers a missed one.
+    refetchInterval: 45_000,
   });
   const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels });
   const title = channels.data?.find((c) => c.id === channel)?.name ?? 'Chat';
@@ -174,6 +177,11 @@ export default function Conversation() {
   }, [older, latest]);
   const hasMore = more ?? page.data?.more ?? false;
 
+  useEffect(() => {
+    view(channel);
+    return () => view(null);
+  }, [channel]);
+
   const newest = latest.at(-1)?.id;
   useEffect(() => {
     if (newest)
@@ -184,14 +192,23 @@ export default function Conversation() {
   }, [newest, channel, client]);
 
   const send = useMutation({
-    mutationFn: () => api.chatPost(channel, draft.trim(), replyTo?.id ?? null),
-    onSuccess: () => {
+    mutationFn: (message: { body: string; replyTo: ChatMessage | null }) =>
+      api.chatPost(channel, message.body, message.replyTo?.id ?? null),
+    onMutate: () => {
       setDraft('');
       setReplyTo(null);
-      return client.invalidateQueries({ queryKey: ['chat', channel] });
     },
-    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not send that.', 'bad'),
+    onSuccess: (message) => putMessage(message),
+    onError: (e, message) => {
+      setDraft((current) => current || message.body);
+      setReplyTo(message.replyTo);
+      toast(e instanceof ApiError ? e.message : 'Could not send that.', 'bad');
+    },
   });
+  const submit = () => {
+    const body = draft.trim();
+    if (body && !send.isPending) send.mutate({ body, replyTo });
+  };
 
   async function loadOlder() {
     const first = messages[0];
@@ -297,7 +314,7 @@ export default function Conversation() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top }}>
       <Header title={title} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {page.isPending ? (
           <View style={{ padding: space.lg }}>
             <ListSkeleton rows={6} />
@@ -318,6 +335,7 @@ export default function Conversation() {
                 </Empty>
               </View>
             }
+            ListHeaderComponent={send.isPending ? <Sending body={send.variables.body} /> : undefined}
             ListFooterComponent={
               hasMore ? (
                 <Button
@@ -380,7 +398,7 @@ export default function Conversation() {
                 icon="send"
                 label="Send message"
                 tint={draft.trim() ? colors.gold : colors.rim}
-                onPress={() => draft.trim() && !send.isPending && send.mutate()}
+                onPress={submit}
               />
             </View>
           </View>

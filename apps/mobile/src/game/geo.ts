@@ -1,6 +1,6 @@
 import { CHUNK_RESOLUTION } from '@hexhold/shared';
 import type { Feature, FeatureCollection, Position } from 'geojson';
-import { cellToBoundary, cellToLatLng, cellsToMultiPolygon, latLngToCell } from 'h3-js';
+import { cellToBoundary, cellToLatLng, cellsToMultiPolygon, gridDisk, latLngToCell } from 'h3-js';
 import { cells, players } from './store';
 
 /** Hexagons are only drawn, and only watched, from this zoom in. Below it the relief is enough. */
@@ -46,6 +46,24 @@ export const outline = (cell: string | null) =>
         ]
       : [],
   );
+
+const MIN_RINGS = 6;
+const MAX_RINGS = 26;
+/** Rough distance between neighbouring hexagon centres at the playing size, in degrees of latitude. */
+const CELL_DEGREES = 0.0031;
+
+/** The empty board: every hexagon around the middle of the screen, drawn as outlines. */
+export function grid(bounds: [number, number, number, number] | null, centre: { lat: number; lng: number }) {
+  if (!bounds) return collection([]);
+  const [, south, , north] = bounds;
+  const rings = Math.max(MIN_RINGS, Math.min(MAX_RINGS, Math.ceil((north - south) / 2 / CELL_DEGREES)));
+  const lines = gridDisk(cellAtPoint(centre.lng, centre.lat), rings).map((cell) =>
+    unwrap(cellToBoundary(cell, true)),
+  );
+  return collection([
+    { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } },
+  ]);
+}
 
 /** The chunks covering the visible area, nearest the middle first, so the server sends what matters first. */
 export function visibleChunks(

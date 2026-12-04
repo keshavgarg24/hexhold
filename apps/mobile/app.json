@@ -1,31 +1,53 @@
 {
   "expo": {
-    "name": "holdyour.space",
+    "name": "space",
     "slug": "holdyour",
     "scheme": "holdyour",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#10283b",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "space.holdyour.app",
+      "bundleIdentifier": "com.holdyour.space",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "holdyour.space uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
       },
-      "icon": "./assets/icon.png"
+      "icon": "./assets/icon.png",
+      "associatedDomains": ["applinks:holdyour.space"]
     },
     "android": {
-      "package": "space.holdyour.app",
+      "package": "com.holdyour.space",
       "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
       "blockedPermissions": ["RECORD_AUDIO", "CAMERA"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#10283b"
       },
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 2,
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "holdyour.space",
+              "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "holdyour.space",
+              "pathPrefix": "/join/"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -48,7 +70,15 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#f5b841"
+          "color": "#f5b841",
+          "sounds": [
+            "./assets/sounds/hys_message.wav",
+            "./assets/sounds/hys_checkin.wav",
+            "./assets/sounds/hys_room.wav",
+            "./assets/sounds/hys_streak.wav",
+            "./assets/sounds/hys_game.wav"
+          ],
+          "defaultChannel": "messages"
         }
       ],
       [

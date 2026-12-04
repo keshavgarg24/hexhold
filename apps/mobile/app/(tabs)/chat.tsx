@@ -8,11 +8,11 @@ import { Avatar } from '../../src/ui/Avatar';
 
 export default function Chat() {
   const [tab, setTab] = useState<'channels' | 'direct'>('channels');
-  const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels, refetchInterval: 15_000 });
+  const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels, refetchInterval: 60_000 });
   const direct = useQuery({
     queryKey: ['conversations'],
     queryFn: api.conversations,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
   const active = tab === 'channels' ? channels : direct;
   const directUnread = (direct.data ?? []).reduce((sum, c) => sum + c.unread, 0);

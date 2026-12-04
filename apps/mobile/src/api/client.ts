@@ -1,6 +1,7 @@
 import type {
   Account,
   Buddy,
+  Castle,
   ChatChannel,
   ChatMessage,
   ChatPage,
@@ -18,6 +19,7 @@ import type {
   Profile,
   PublicProfile,
   PurposeId,
+  RoomMusicState,
   RoomPage,
   RoomRules,
   RoomSummary,
@@ -192,6 +194,18 @@ export const api = {
     context?: { cause?: string; page?: string };
     turnstile?: string;
   }) => request<{ received: true }>('POST', '/support', { ...report, consent: true }),
+  castles: () => request<Castle[]>('GET', '/me/castles'),
+  roomMusic: (roomId: string) => request<RoomMusicState>('GET', `/rooms/${id(roomId)}/music`),
+  setRoomMusic: (roomId: string, url: string) =>
+    request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music`, { url }),
+  setMusicAccess: (roomId: string, everyone: boolean) =>
+    request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music/access`, { everyone }),
+  nudges: () => request<{ on: boolean }>('GET', '/me/nudges'),
+  setNudges: (on: boolean) => request<{ on: boolean }>('PUT', '/me/nudges', { on }),
+  ask: (question: string) =>
+    request<{ answer: string; sources: { id: string; title: string }[] }>('POST', '/guide/ask', {
+      question,
+    }),
   exportMyData: () => request<unknown>('GET', '/me/export'),
   eraseMe: (recoveryKey: string) => request<void>('DELETE', '/me', { recoveryKey }),
   registerDevice: (pushToken: string, platform: 'ios' | 'android') =>

@@ -5,7 +5,7 @@ import { colors } from '../../src/theme';
 import { TabBar } from '../../src/ui/TabBar';
 
 export default function TabsLayout() {
-  const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels, refetchInterval: 30_000 });
+  const channels = useQuery({ queryKey: ['channels'], queryFn: api.chatChannels, refetchInterval: 120_000 });
   const unread = (channels.data ?? []).reduce((sum, c) => sum + c.unread, 0);
   return (
     <Tabs

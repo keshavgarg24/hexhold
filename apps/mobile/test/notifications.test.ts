@@ -12,3 +12,9 @@ test('anything unknown or malformed goes nowhere', () => {
   assert.equal(routeFor(null), null);
   assert.equal(routeFor(undefined), null);
 });
+
+test('room notices open that room, and an odd room id never builds a path', () => {
+  assert.equal(routeFor({ kind: 'sprint', room: 'r_abc' }), '/rooms/r_abc');
+  assert.equal(routeFor({ kind: 'approved', room: '../settings' }), '/(tabs)/rooms');
+  assert.equal(routeFor({ kind: 'streak' }), '/(tabs)/focus');
+});

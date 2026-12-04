@@ -2,7 +2,8 @@ import { type FoundPlace, PLACE_KINDS, countryName, parseCoordinates } from '@he
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Keyboard } from 'react-native';
-import { searchPlaces, warmSearch } from '../src/lib/places';
+import { searchPlaces, suggestedPlaces, warmSearch } from '../src/lib/places';
+import { recentPlaces, rememberPlace } from '../src/lib/recent';
 import { useMapTarget } from '../src/state/map';
 import { Button, Empty, Field, Header, ListRow, Notice, Screen, T } from '../src/ui';
 
@@ -16,7 +17,17 @@ export default function Search() {
   const [found, setFound] = useState<FoundPlace[]>([]);
   const [status, setStatus] = useState<'idle' | 'searching' | 'done' | 'failed'>('idle');
 
-  useEffect(warmSearch, []);
+  const [suggested, setSuggested] = useState<FoundPlace[]>([]);
+  const [recent, setRecent] = useState<FoundPlace[]>([]);
+
+  // Shown before anything is typed.
+  useEffect(() => {
+    warmSearch();
+    void suggestedPlaces()
+      .then(setSuggested)
+      .catch(() => {});
+    void recentPlaces().then(setRecent);
+  }, []);
   useEffect(() => {
     const wanted = query.trim();
     if (wanted.length < 2 || parseCoordinates(wanted)) {
@@ -51,6 +62,19 @@ export default function Search() {
     router.dismissTo('/(tabs)/map');
   };
   const point = parseCoordinates(query);
+  const idle = !query.trim();
+  const choose = (p: FoundPlace) => {
+    void rememberPlace(p);
+    go(p.lat, p.lng, zoomFor(p.kind));
+  };
+  const row = (p: FoundPlace) => (
+    <ListRow
+      key={`${p.name}|${p.lat}|${p.lng}|${p.kind}`}
+      title={p.name}
+      detail={`${p.alias ? `Also called ${p.alias}. ` : ''}${[PLACE_KINDS[p.kind]?.name, countryName(p.country), p.population ? `${p.population.toLocaleString()} people` : ''].filter(Boolean).join(', ')}`}
+      onPress={() => choose(p)}
+    />
+  );
 
   return (
     <Screen header={<Header title="Search places" />}>
@@ -72,14 +96,20 @@ export default function Search() {
         <Notice tone="bad">Search could not load. Check your connection and try again.</Notice>
       ) : null}
       {found[0]?.similar ? <T v="label">No exact match. Similar names</T> : null}
-      {found.map((p) => (
-        <ListRow
-          key={`${p.name}|${p.lat}|${p.lng}|${p.kind}`}
-          title={p.name}
-          detail={`${p.alias ? `Also called ${p.alias}. ` : ''}${[PLACE_KINDS[p.kind]?.name, countryName(p.country), p.population ? `${p.population.toLocaleString()} people` : ''].filter(Boolean).join(', ')}`}
-          onPress={() => go(p.lat, p.lng, zoomFor(p.kind))}
-        />
-      ))}
+      {status === 'searching' && !found.length ? <T v="small">Searching…</T> : null}
+      {found.map(row)}
+      {idle && recent.length ? (
+        <>
+          <T v="label">Recent</T>
+          {recent.map(row)}
+        </>
+      ) : null}
+      {idle && suggested.length ? (
+        <>
+          <T v="label">Popular places</T>
+          {suggested.map(row)}
+        </>
+      ) : null}
       {status === 'done' && !found.length ? (
         <Empty title="Nothing found">
           Try fewer letters or another spelling. Add a country after a comma, as in “London, Canada”.

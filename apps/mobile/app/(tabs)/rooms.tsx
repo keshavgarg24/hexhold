@@ -1,4 +1,4 @@
-import { PURPOSES, type RoomSummary } from '@hexhold/shared';
+import { PURPOSES, PURPOSE_IDS, type RoomSummary } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { colors } from '../../src/theme';
 import {
   Button,
   Card,
+  Chip,
   Empty,
   Field,
   ListRow,
@@ -30,10 +31,11 @@ export default function Rooms() {
   const client = useQueryClient();
   const [tab, setTab] = useState<'mine' | 'discover'>('mine');
   const [q, setQ] = useState('');
+  const [purpose, setPurpose] = useState('');
   const mine = useQuery({ queryKey: ['rooms'], queryFn: api.rooms });
   const directory = useQuery({
-    queryKey: ['directory', q],
-    queryFn: () => api.directory({ q, purpose: '', sort: 'active', page: 0 }),
+    queryKey: ['directory', q, purpose],
+    queryFn: () => api.directory({ q, purpose, sort: 'active', page: 0 }),
     enabled: tab === 'discover',
   });
   const join = useMutation({
@@ -104,8 +106,19 @@ export default function Rooms() {
         </>
       ) : (
         <>
+          <T v="label">What are you here to do?</T>
+          <Row style={{ flexWrap: 'wrap' }}>
+            {PURPOSE_IDS.map((id) => (
+              <Chip
+                key={id}
+                label={PURPOSES[id].name}
+                selected={purpose === id}
+                onPress={() => setPurpose(purpose === id ? '' : id)}
+              />
+            ))}
+          </Row>
           <Field
-            label="Search public rooms"
+            label="Search public and private rooms"
             value={q}
             onChangeText={setQ}
             maxLength={40}

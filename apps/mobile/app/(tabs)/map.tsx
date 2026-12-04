@@ -7,17 +7,21 @@ import {
   Map as MapLibreMap,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
+import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { NativeSyntheticEvent } from 'react-native';
+import { api } from '../../src/api/client';
+import { PUBLIC_ROOM_ID } from '../../src/config';
 import { findLandfall } from '../../src/game/actions';
 import {
   HOME_ZOOM,
   WATCH_ZOOM,
   cellAtPoint,
   collection,
+  grid,
   lngLatOf,
   outline,
   territory,
@@ -30,9 +34,34 @@ import { useLayout } from '../../src/lib/layout';
 import { raiseCache, worldStyle } from '../../src/lib/offlineMap';
 import { useMapTarget } from '../../src/state/map';
 import { TOUCH, colors, lift, radius, space } from '../../src/theme';
-import { Button, Meter, Row, T, toast } from '../../src/ui';
+import { Button, ListRow, Meter, Row, T, presentSheet, toast } from '../../src/ui';
+import type { SheetProps } from '../../src/ui';
 import { CellCard } from '../../src/ui/CellCard';
 import { useTourTarget } from '../../src/ui/useTourTarget';
+
+function CastlesSheet({ close }: SheetProps) {
+  const castles = useQuery({ queryKey: ['castles'], queryFn: api.castles });
+  if (castles.isPending) return <T v="small">Looking for your castles…</T>;
+  if (castles.isError) return <T v="small">Could not load your castles. Try again.</T>;
+  if (!castles.data.length) return <T v="small">No castle yet. Zoom in and found one on any wild hexagon.</T>;
+  return (
+    <>
+      {castles.data.map((castle) => (
+        <ListRow
+          key={castle.roomId}
+          icon="flag"
+          title={castle.roomId === PUBLIC_ROOM_ID ? 'Public world' : castle.roomName}
+          detail={`${castle.lands} hexagons held`}
+          onPress={() => {
+            const [lng, lat] = lngLatOf(castle.cell);
+            useMapTarget.getState().flyTo(lat, lng, HOME_ZOOM);
+            close();
+          }}
+        />
+      ))}
+    </>
+  );
+}
 
 export default function MapTab() {
   const camera = useRef<CameraRef>(null);
@@ -50,6 +79,24 @@ export default function MapTab() {
   const [locating, setLocating] = useState(false);
   const mapStyle = useMemo(() => worldStyle as never, []);
   const lastChunks = useRef('');
+  const [area, setArea] = useState<{
+    bounds: [number, number, number, number];
+    lat: number;
+    lng: number;
+  } | null>(null);
+  const board = useMemo(
+    () => grid(area?.bounds ?? null, { lat: area?.lat ?? 0, lng: area?.lng ?? 0 }),
+    [area],
+  );
+  // The first time the map knows where home is, it opens there, hexagons and all.
+  const wentHome = useRef(false);
+  const capital = me?.capital;
+  useEffect(() => {
+    if (!capital || wentHome.current || target) return;
+    wentHome.current = true;
+    const [lng, lat] = lngLatOf(capital);
+    useMapTarget.getState().flyTo(lat, lng, HOME_ZOOM);
+  }, [capital, target]);
 
   useEffect(() => {
     void raiseCache();
@@ -78,6 +125,15 @@ export default function MapTab() {
   function moved(event: NativeSyntheticEvent<ViewStateChangeEvent>) {
     const view = event.nativeEvent;
     setZoom(view.zoom);
+    setArea(
+      view.zoom >= WATCH_ZOOM
+        ? {
+            bounds: view.bounds as [number, number, number, number],
+            lat: view.center[1],
+            lng: view.center[0],
+          }
+        : null,
+    );
     if (view.zoom < WATCH_ZOOM) {
       if (lastChunks.current) {
         lastChunks.current = '';
@@ -134,6 +190,13 @@ export default function MapTab() {
         onPress={pressed as never}
       >
         <Camera ref={camera} initialViewState={{ center: [18, 22], zoom: 1.6 }} minZoom={0.6} maxZoom={16} />
+        <GeoJSONSource id="board" data={board as never}>
+          <Layer
+            id="board-lines"
+            type="line"
+            paint={{ 'line-color': '#f8f1dc', 'line-width': 1, 'line-opacity': 0.32 }}
+          />
+        </GeoJSONSource>
         <GeoJSONSource id="realms" data={shapes.realms as never}>
           <Layer
             id="realm-fill"
@@ -297,14 +360,11 @@ export default function MapTab() {
         >
           <Ionicons name={locating ? 'hourglass' : 'locate'} size={24} color={colors.bone} />
         </Pressable>
-        {me?.capital ? (
+        {me ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go to your capital"
-            onPress={() => {
-              const [lng, lat] = lngLatOf(me.capital as string);
-              useMapTarget.getState().flyTo(lat, lng, HOME_ZOOM);
-            }}
+            accessibilityLabel="My castles"
+            onPress={() => presentSheet('My castles', CastlesSheet)}
             style={[styles.tool, lift]}
           >
             <Ionicons name="flag" size={22} color={colors.gold} />
@@ -323,7 +383,7 @@ export default function MapTab() {
       {!playing && me ? (
         <View pointerEvents="none" style={[styles.hint, { bottom: tabClearance + space.sm }]}>
           <T v="small" style={{ color: colors.bone }}>
-            Zoom in until single hexagons show to claim land
+            Tap the map to zoom in until the hexagons appear
           </T>
         </View>
       ) : null}

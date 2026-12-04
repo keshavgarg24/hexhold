@@ -6,7 +6,7 @@ import { ApiError, api } from '../../src/api/client';
 import { ago } from '../../src/lib/format';
 import { useLayout } from '../../src/lib/layout';
 import { TOUCH, colors, fonts, radius, space } from '../../src/theme';
-import { Empty, Header, IconButton, ListSkeleton, Notice, T, toast } from '../../src/ui';
+import { Empty, Header, IconButton, ListSkeleton, Notice, Sending, T, toast } from '../../src/ui';
 
 export default function Thread() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,22 +17,25 @@ export default function Thread() {
   const thread = useQuery({
     queryKey: ['thread', id],
     queryFn: () => api.thread(id),
-    refetchInterval: 8_000,
+    refetchInterval: 45_000,
   });
   const send = useMutation({
-    mutationFn: () => api.send(id, text.trim()),
+    mutationFn: (body: string) => api.send(id, body),
+    onMutate: () => setText(''),
     onSuccess: async () => {
-      setText('');
-      await client.invalidateQueries({ queryKey: ['thread', id] });
       void client.invalidateQueries({ queryKey: ['conversations'] });
+      await client.invalidateQueries({ queryKey: ['thread', id] });
     },
-    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not send that.', 'bad'),
+    onError: (e, body) => {
+      setText((current) => current || body);
+      toast(e instanceof ApiError ? e.message : 'Could not send that.', 'bad');
+    },
   });
   const messages = [...(thread.data?.messages ?? [])].reverse();
   return (
     <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top }}>
       <Header title={thread.data?.with.name ?? 'Message'} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         {thread.isPending ? (
           <View style={{ padding: space.lg }}>
             <ListSkeleton rows={4} />
@@ -44,6 +47,7 @@ export default function Thread() {
             data={messages}
             keyExtractor={(m) => String(m.id)}
             contentContainerStyle={{ padding: space.lg, gap: space.sm, flexGrow: 1 }}
+            ListHeaderComponent={send.isPending ? <Sending body={send.variables} /> : undefined}
             ListEmptyComponent={
               <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
                 <Empty title="Say hello" pip="wave">
@@ -119,7 +123,7 @@ export default function Thread() {
               icon="send"
               label="Send message"
               tint={text.trim() ? colors.gold : colors.rim}
-              onPress={() => text.trim() && !send.isPending && send.mutate()}
+              onPress={() => text.trim() && !send.isPending && send.mutate(text.trim())}
             />
           </View>
         )}

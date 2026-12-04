@@ -113,8 +113,16 @@ function SheetView({ entry }: { entry: Entry }) {
       </Animated.View>
       <KeyboardAvoidingView
         pointerEvents="box-none"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' }}
+        behavior="padding"
+        style={{
+          position: 'absolute',
+          top: insets.top + space.lg,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+        }}
       >
         <Animated.View
           style={[
@@ -130,6 +138,7 @@ function SheetView({ entry }: { entry: Entry }) {
               borderColor: colors.rim,
               paddingBottom: Math.max(insets.bottom, space.lg),
             },
+            { flexShrink: 1 },
             lift,
             sheet,
           ]}

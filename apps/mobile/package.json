@@ -56,6 +56,7 @@
     "@types/geojson": "^7946.0.16",
     "@types/node": "^20.19.43",
     "@types/react": "~19.2.18",
+    "babel-preset-expo": "~58.0.27",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }

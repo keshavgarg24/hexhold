@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { API_URL } from '../../src/config';
 import { colors, radius, space } from '../../src/theme';
-import { Button, Pip, Row, Screen, T } from '../../src/ui';
+import { Button, Logo, Pip, Row, Screen, T } from '../../src/ui';
 
 const POINTS = [
   {
@@ -48,9 +48,12 @@ export default function Welcome() {
       }
     >
       <View style={{ paddingTop: 24, gap: space.md, alignItems: 'flex-start' }}>
-        <Pip mood="wave" size={116} />
-        <T v="display" style={{ fontSize: 38, lineHeight: 42, color: colors.gold }}>
-          holdyour.space
+        <Row style={{ width: '100%', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <Logo size={96} />
+          <Pip mood="wave" size={104} />
+        </Row>
+        <T v="display" style={{ fontSize: 40, lineHeight: 44, color: colors.gold }}>
+          holdyour.
         </T>
         <T v="title">Get real work done, and claim the Earth with it</T>
       </View>

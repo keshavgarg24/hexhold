@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, Easing, withTiming } from 'react-native-reanimated';
 import { useLayout } from '../lib/layout';
 import { RAIL, TABBAR, colors, fonts, lift, radius } from '../theme';
 import { tap } from './base';
@@ -38,11 +38,14 @@ export function TabBar({
 }: BottomTabBarProps & { badges?: Record<string, number> }) {
   const { insets, width, tablet, rail } = useLayout();
   const barWidth = Math.min(width - TABBAR.side * 2, tablet ? 520 : 600);
-  const length = rail ? RAIL.width - 12 : (barWidth - 12) / state.routes.length;
-  const slot = rail ? RAIL.width - 12 : length;
+  const length = rail ? RAIL.width - 14 : (barWidth - 14) / state.routes.length;
+  const slot = rail ? RAIL.width - 14 : length;
   const x = useSharedValue(state.index * (rail ? 72 : slot));
   useEffect(() => {
-    x.value = withSpring(state.index * (rail ? 72 : slot), { damping: 22, stiffness: 260 });
+    x.value = withTiming(state.index * (rail ? 72 : slot), {
+      duration: 240,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+    });
   }, [state.index, slot, x, rail]);
   const pill = useAnimatedStyle(() => ({
     transform: rail ? [{ translateY: x.value }] : [{ translateX: x.value }],
@@ -86,7 +89,7 @@ export function TabBar({
                   position: 'absolute',
                   left: 6,
                   top: 6,
-                  width: RAIL.width - 12,
+                  width: RAIL.width - 14,
                   height: 72,
                   borderRadius: radius.lg,
                   backgroundColor: colors.gold,

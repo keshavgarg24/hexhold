@@ -5,7 +5,7 @@ import {
   Figtree_700Bold,
   useFonts,
 } from '@expo-google-fonts/figtree';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -16,8 +16,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api } from '../src/api/client';
 import { APP_VERSION } from '../src/config';
 import { useGameConnection } from '../src/game/useGameConnection';
-import { useNotificationTaps } from '../src/lib/push';
+import { takePendingLink } from '../src/lib/links';
+import { useNotificationTaps, usePushRegistration } from '../src/lib/push';
 import { olderThan } from '../src/lib/version';
+import { queries } from '../src/state/cache';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
 import { Notice, Screen, SheetHost, T, ToastHost } from '../src/ui';
@@ -26,14 +28,19 @@ import { TourHost } from '../src/ui/Tour';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const queries = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } });
-
 function Gate() {
   useGameConnection();
   const status = useSession((s) => s.status);
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, refetchInterval: 60_000 });
   const signedIn = status === 'in';
   useNotificationTaps((path) => router.push(path as never), signedIn);
+  usePushRegistration(signedIn);
+  // A room link opened before signing in is followed once there is an account.
+  useEffect(() => {
+    if (!signedIn) return;
+    const path = takePendingLink();
+    if (path) router.push(path as never);
+  }, [signedIn]);
 
   if (meta.data && olderThan(APP_VERSION, meta.data.minAppVersion)) {
     return (
@@ -51,7 +58,16 @@ function Gate() {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.deep } }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.deep },
+          animation: 'slide_from_right',
+          animationDuration: 220,
+        }}
+      >
+        <Stack.Screen name="r/[id]" />
+        <Stack.Screen name="join/[code]" />
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -72,6 +88,7 @@ function Gate() {
           <Stack.Screen name="about" />
           <Stack.Screen name="search" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="ask" />
           <Stack.Screen name="report" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>
@@ -100,8 +117,8 @@ export default function Root() {
 
   useEffect(() => {
     void useSession.getState().start();
-    // The animated splash is held briefly even on a fast start, so it reads as a deliberate opening.
-    const timer = setTimeout(() => setHeld(false), 900);
+    // Held just long enough not to flash.
+    const timer = setTimeout(() => setHeld(false), 250);
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {

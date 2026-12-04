@@ -1,4 +1,5 @@
 import { BANNER_COLORS } from '@hexhold/shared';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
@@ -71,6 +72,7 @@ function EraseSheet({ close }: SheetProps) {
 
 export default function Settings() {
   const me = useSession((s) => s.me);
+  const nudges = useQuery({ queryKey: ['nudges'], queryFn: api.nudges });
   const [push, setPush] = useState(false);
   const [offline, setOffline] = useState<'none' | 'ready' | number>('none');
   const [busy, setBusy] = useState(false);
@@ -196,7 +198,18 @@ export default function Settings() {
       <Section title="Notifications">
         <Card>
           <Toggle
-            title="Presence checks and messages"
+            title="Reminders"
+            detail="At most one a day, around the time you usually focus. Never at night."
+            value={nudges.data?.on ?? true}
+            onChange={(on) =>
+              void api
+                .setNudges(on)
+                .then(() => nudges.refetch())
+                .catch(() => toast('Could not change reminders.', 'bad'))
+            }
+          />
+          <Toggle
+            title="Notifications on this phone"
             detail="They reach you while the app is closed. A notification never shows what a message says."
             value={push}
             disabled={!pushAvailable() || busy}

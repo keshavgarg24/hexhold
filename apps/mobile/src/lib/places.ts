@@ -73,6 +73,17 @@ export function warmSearch() {
   void top.catch(() => {});
 }
 
+/** The biggest places, offered before anything is typed. */
+export async function suggestedPlaces(limit = 8): Promise<FoundPlace[]> {
+  warmSearch();
+  const rows = await (top as Promise<PreparedRow[]>);
+  return rows
+    .map((row) => rankPlaces(row.row[7] ?? row.row[0], [row], 1)[0])
+    .filter((place): place is FoundPlace => !!place && place.population > 0)
+    .sort((a, b) => b.population - a.population)
+    .slice(0, limit);
+}
+
 /** Same matching as the website: typos, old names, one word of a name, and "London, Canada". */
 export async function searchPlaces(query: string, limit = 12): Promise<FoundPlace[]> {
   const [head = '', ...rest] = query.split(',');

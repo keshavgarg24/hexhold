@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   type PressableProps,
@@ -66,7 +67,11 @@ export function Screen({
     ? { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: bottom, gap: space.lg }
     : { paddingBottom: bottom };
   return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: tabs ? railInset : 0 }]}>
+    // Content shrinks above the keyboard, so the field being typed in is never hidden behind it.
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.screen, { paddingTop: insets.top, paddingLeft: tabs ? railInset : 0 }]}
+    >
       {header}
       {scroll ? (
         <ScrollView
@@ -97,7 +102,7 @@ export function Screen({
           {footer}
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

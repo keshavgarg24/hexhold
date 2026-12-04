@@ -122,6 +122,12 @@ export default function Me() {
                   onPress={() => router.push('/settings')}
                 />
                 <ListRow
+                  icon="chatbubble-ellipses"
+                  title="Ask Pip"
+                  detail="Questions answered in plain words"
+                  onPress={() => router.push('/ask' as never)}
+                />
+                <ListRow
                   icon="help-circle"
                   title="Help and legal"
                   detail="Guide, privacy, terms"

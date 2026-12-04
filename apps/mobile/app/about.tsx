@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { API_URL, APP_VERSION } from '../src/config';
 import { useTour } from '../src/state/tour';
 import { Card, Header, ListRow, Logo, Screen, T } from '../src/ui';
@@ -24,6 +24,13 @@ export default function About() {
         <ListRow icon="shield-checkmark" title="Privacy notice" onPress={() => void open('/privacy')} />
         <ListRow icon="document-text" title="Terms of use" onPress={() => void open('/terms')} />
       </Card>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void WebBrowser.openBrowserAsync('https://keshavgarg.com')}
+        style={{ alignSelf: 'center', padding: 12, opacity: 0.7 }}
+      >
+        <T v="small">Made by keshavgarg.com</T>
+      </Pressable>
     </Screen>
   );
 }

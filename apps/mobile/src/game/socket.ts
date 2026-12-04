@@ -1,6 +1,7 @@
 import type { ClientMessage, ServerMessage } from '@hexhold/shared';
 import { API_URL } from '../config';
 import { useSession } from '../state/session';
+import { applyLive, connected } from './live';
 import { useGame } from './store';
 
 const PING_MS = 20_000;
@@ -39,6 +40,7 @@ function open(token: string | null) {
     useGame.setState({ status: 'online' });
     send({ type: 'hello', token: token ?? undefined });
     send({ type: 'watch', chunks: watched });
+    connected(send);
   };
   ws.onmessage = ({ data }) => {
     heardAt = Date.now();
@@ -50,6 +52,9 @@ function open(token: string | null) {
     }
     if (message.type === 'error' && message.code === 'session_expired') void useSession.getState().signOut();
     useGame.getState().apply(message);
+    applyLive(message, useSession.getState().me?.gameId);
+    // The server accepts a request to listen only once it knows who is asking.
+    if (message.type === 'welcome') connected(send);
   };
   ws.onclose = () => {
     if (socket !== ws) return;

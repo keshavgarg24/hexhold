@@ -55,7 +55,7 @@ export function Splash() {
         <Logo size={112} />
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center', gap: 4 }, text]}>
-        <T v="display">holdyour.space</T>
+        <T v="display">holdyour.</T>
         <T v="small">Focus together. Hold the map.</T>
       </Animated.View>
       <View style={{ position: 'absolute', bottom: 72 }}>

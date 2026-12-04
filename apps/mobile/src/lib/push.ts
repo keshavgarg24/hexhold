@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
@@ -9,6 +8,7 @@ import { routeFor } from './notificationRoutes';
 import { storage } from './storage';
 
 const KEY = 'hexhold.push';
+const OFF = 'hexhold.push.off';
 
 // With the app open, a notification is shown as the app's own banner instead of the system's, so it
 // matches everything else and a tap goes straight to the right screen.
@@ -20,29 +20,31 @@ Notifications.setNotificationHandler({
       title: title ?? undefined,
       onPress: path ? () => router.push(path as never) : undefined,
     });
-    return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+    return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
   },
 });
 
-/** The project id comes from running `eas init` once; until then notifications are simply unavailable. */
-const projectId = (): string | undefined =>
-  (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
+const CHANNELS = [
+  ['presence', 'Presence checks', 'Asks whether you are still focusing', 'checkin', 'MAX'],
+  ['messages', 'Messages', 'Someone wrote to you or mentioned you', 'message', 'HIGH'],
+  ['rooms', 'Rooms', 'Join requests and group sprints', 'room', 'HIGH'],
+  ['streak', 'Streak reminders', 'Keeps your daily flame lit', 'streak', 'DEFAULT'],
+  ['game', 'Your land', 'Your castle and borders', 'game', 'DEFAULT'],
+] as const;
 
-/** Two channels, so people can tune presence checks and messages separately in system settings. */
+/** One channel per kind, each with its own sound, so people can tune them in system settings. */
 async function setUpChannels() {
-  await Notifications.setNotificationChannelAsync('presence', {
-    name: 'Presence checks',
-    description: 'Asks whether you are still focusing',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-  });
-  await Notifications.setNotificationChannelAsync('messages', {
-    name: 'Messages',
-    description: 'Someone wrote to you',
-    importance: Notifications.AndroidImportance.HIGH,
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-  });
+  for (const [id, name, description, sound, importance] of CHANNELS) {
+    await Notifications.setNotificationChannelAsync(id, {
+      name,
+      description,
+      sound: `hys_${sound}.wav`,
+      importance: Notifications.AndroidImportance[importance],
+      lightColor: '#f5b841',
+      vibrationPattern: [0, 200, 120, 200],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    });
+  }
 }
 
 /** Open the right screen when a notification is tapped, even if the app was closed. */
@@ -59,7 +61,8 @@ export function useNotificationTaps(go: (path: string) => void, enabled: boolean
   }, [go, enabled]);
 }
 
-export const pushAvailable = () => Platform.OS !== 'web' && !!projectId();
+/** Android builds talk to Firebase directly. iPhones would need an Apple developer account first. */
+export const pushAvailable = () => Platform.OS === 'android';
 
 export async function pushEnabled(): Promise<boolean> {
   return (await storage.get(KEY)) !== null;
@@ -67,18 +70,42 @@ export async function pushEnabled(): Promise<boolean> {
 
 export async function enablePush(): Promise<'on' | 'denied' | 'unavailable'> {
   if (!pushAvailable()) return 'unavailable';
+  // Android shows the permission question only once a channel exists.
+  await setUpChannels();
   const current = await Notifications.getPermissionsAsync();
   const granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
   if (!granted) return 'denied';
-  if (Platform.OS === 'android') await setUpChannels();
-  const { data } = await Notifications.getExpoPushTokenAsync({ projectId: projectId() as string });
-  await api.registerDevice(data, Platform.OS === 'ios' ? 'ios' : 'android');
-  await storage.set(KEY, data);
+  const { data } = await Notifications.getDevicePushTokenAsync();
+  await api.registerDevice(String(data), 'android');
+  await storage.set(KEY, String(data));
+  await storage.remove(OFF);
   return 'on';
+}
+
+/**
+ * On signing in: asks once, then keeps the server's copy of this phone's token current, since Firebase
+ * may replace it. Does nothing for someone who switched notifications off.
+ */
+export function usePushRegistration(signedIn: boolean) {
+  useEffect(() => {
+    if (!signedIn || !pushAvailable()) return;
+    void storage
+      .get(OFF)
+      .then((off) => (off ? null : enablePush()))
+      .catch(() => {});
+    const sub = Notifications.addPushTokenListener(({ data }) => {
+      void api
+        .registerDevice(String(data), 'android')
+        .then(() => storage.set(KEY, String(data)))
+        .catch(() => {});
+    });
+    return () => sub.remove();
+  }, [signedIn]);
 }
 
 export async function disablePush(): Promise<void> {
   const token = await storage.get(KEY);
   if (token) await api.unregisterDevice(token).catch(() => {});
   await storage.remove(KEY);
+  await storage.set(OFF, '1');
 }

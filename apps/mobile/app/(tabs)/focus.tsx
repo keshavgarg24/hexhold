@@ -27,6 +27,7 @@ import {
   Screen,
   Section,
   Stat,
+  StreakCard,
   T,
   presentSheet,
   toast,
@@ -199,6 +200,9 @@ export default function FocusHome() {
           </Pressable>
         ) : null}
       </Row>
+      {overview.data ? (
+        <StreakCard streak={overview.data.stats.streak} doneToday={overview.data.stats.todayMinutes > 0} />
+      ) : null}
 
       <Load
         query={overview}
