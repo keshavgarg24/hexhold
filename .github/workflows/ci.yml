@@ -53,6 +53,8 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy to server
         env:
@@ -60,10 +62,10 @@ jobs:
           OPERATOR_NAME: ${{ secrets.OPERATOR_NAME }}
           CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
         run: |
-          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ServerAliveInterval=30"
+          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o ServerAliveInterval=30"
 
           # Sync source code (map stays on the server as-is)
-          rsync -az -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+          rsync -az -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts" \
             --delete --delete-excluded \
             --exclude=node_modules --exclude=dist --exclude=.data --exclude=.git \
             --exclude='.env' --exclude='.env.*' --exclude='*.env' \
@@ -73,7 +75,7 @@ jobs:
             ./ "$SERVER:/opt/hexhold/src/"
 
           # Sync server config files from the repo
-          rsync -az -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+          rsync -az -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts" \
             deploy/compose.yml deploy/Caddyfile deploy/backup.sh deploy/restore.sh \
             "$SERVER:/opt/hexhold/"
 
