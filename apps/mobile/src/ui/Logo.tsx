@@ -1,4 +1,4 @@
-import Svg, { Path, Text, TSpan } from 'react-native-svg';
+import Svg, { Circle, Path, Text } from 'react-native-svg';
 import { fonts } from '../theme';
 
 /** "holdyour." inside a hexagon: the same mark as the website and the app icon. */
@@ -21,10 +21,11 @@ export function Logo({ size = 64, flag = '#f5b841' }: { size?: number; flag?: st
       <Text x={32} y={30} textAnchor="middle" fontFamily={fonts.display} fontSize={16} fill="#f8f1dc">
         hold
       </Text>
-      <Text x={32} y={44} textAnchor="middle" fontFamily={fonts.display} fontSize={16} fill="#f8f1dc">
+      <Text x={30.5} y={44} textAnchor="middle" fontFamily={fonts.display} fontSize={16} fill="#f8f1dc">
         your
-        <TSpan fill={flag}>.</TSpan>
       </Text>
+      {/* Drawn rather than typed: a coloured character inside the text is dropped on Android. */}
+      <Circle cx={50.8} cy={41.8} r={2.1} fill={flag} />
     </Svg>
   );
 }

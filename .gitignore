@@ -31,3 +31,4 @@ apps/mobile/ios/
 apps/mobile/google-services.json
 *.keystore
 *.jks
+release/
