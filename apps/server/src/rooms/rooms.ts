@@ -385,6 +385,12 @@ export class Rooms {
         text: `Someone asked to join ${record.name}.`,
         tone: 'info',
       });
+      this.options.gateway.notify(record.ownerId, {
+        title: 'Someone is at the gate',
+        body: `A new request to join ${record.name}.`,
+        channel: 'rooms',
+        data: { kind: 'request', room: record.id },
+      });
     }
     return this.summary(id, accountId);
   }

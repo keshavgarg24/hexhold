@@ -379,6 +379,12 @@ export class Chat {
         from: message.author.name,
         excerpt: message.body.slice(0, 120),
       });
+      this.bus.notify?.(id, {
+        title: 'You were mentioned',
+        body: `${message.author.name} mentioned you.`,
+        channel: 'messages',
+        data: { kind: 'mention' },
+      });
     }
   }
 

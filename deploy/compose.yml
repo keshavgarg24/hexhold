@@ -34,6 +34,9 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       OPS_TOKEN: ${OPS_TOKEN:-}
       MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
       NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-768}
     volumes:
       - ${WORLD_PATH:-./world}:/world:ro

@@ -4,6 +4,7 @@ import {
   PUBLIC_ROOM_ID,
   PURPOSE_IDS,
   type PurposeId,
+  askBody,
   avatarSchema,
   channelId,
   chatEditBody,
@@ -24,6 +25,9 @@ import {
   joinRoomBody,
   memberActionBody,
   messageBody,
+  musicAccessBody,
+  musicBody,
+  nudgesBody,
   onBody,
   paintBody,
   parseGameId,
@@ -49,13 +53,16 @@ import type { Challenges } from '../accounts/challenge';
 import type { Lifecycle } from '../accounts/lifecycle';
 import type { Chat } from '../chat/chat';
 import type { Config } from '../config';
+import type { Db } from '../db/db';
 import type { Buddies } from '../focus/buddies';
 import type { Focus } from '../focus/focus';
 import type { Sprints } from '../focus/sprints';
+import type { Assistant } from '../guide/assistant';
 import type { LoadGuard } from '../ops/guard';
 import { Push as PushService } from '../push/push';
 import type { Push } from '../push/push';
 import type { RoomAdministration } from '../rooms/admin';
+import type { RoomExtras } from '../rooms/extras';
 import type { Rooms } from '../rooms/rooms';
 import type { HumanCheck } from '../security/turnstile';
 import type { Social } from '../social/social';
@@ -67,6 +74,9 @@ export interface ApiServices {
   support: Support;
   lifecycle: Lifecycle;
   push: Push;
+  extras: RoomExtras;
+  assistant: Assistant;
+  db: Db;
   connections: () => number;
   accounts: Accounts;
   social: Social;
@@ -113,6 +123,9 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     lifecycle,
     push,
     connections,
+    extras,
+    assistant,
+    db,
   } = services;
   const publicChanged = (id: string) => rooms.updateIdentity(id, {});
   /** The browser's offset from UTC in minutes, so days begin at the player's own midnight. */
@@ -502,6 +515,50 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     }
     return summary;
   });
+
+  app.get<WithId>('/rooms/:id/music', limit(60, '1 minute'), async (request) =>
+    extras.music(await requireUser(request), request.params.id),
+  );
+
+  app.put<WithId>('/rooms/:id/music', limit(12, '1 minute'), async (request) => {
+    const id = await requireUser(request);
+    return extras.setMusic(id, request.params.id, parse(musicBody, request.body).url);
+  });
+
+  app.put<WithId>('/rooms/:id/music/access', limit(12, '1 minute'), async (request) => {
+    const id = await requireUser(request);
+    return extras.setMusicAccess(id, request.params.id, parse(musicAccessBody, request.body).everyone);
+  });
+
+  /** What a shared room link shows before joining. A hidden room tells nothing about itself. */
+  app.get<WithId>('/rooms/:id/preview', limit(60, '1 minute'), async (request) => {
+    const room = await rooms.summary(request.params.id, await viewer(request));
+    if (room.visibility === 'private' && !room.isMember) {
+      throw new HttpError(404, 'That room is hidden. Ask for its invite link.');
+    }
+    return room;
+  });
+
+  app.get('/me/castles', limit(30, '1 minute'), async (request) =>
+    extras.castles(await requireUser(request)),
+  );
+
+  app.get('/me/nudges', limit(30, '1 minute'), async (request) => {
+    const id = await requireUser(request);
+    const [row] = await db.query<{ nudges: boolean }>('SELECT nudges FROM accounts WHERE id = $1', [id]);
+    return { on: row?.nudges ?? true };
+  });
+
+  app.put('/me/nudges', limit(30, '1 minute'), async (request) => {
+    const id = await requireUser(request);
+    const { on } = parse(nudgesBody, request.body);
+    await db.query('UPDATE accounts SET nudges = $2 WHERE id = $1', [id, on]);
+    return { on };
+  });
+
+  app.post('/guide/ask', limit(15, '1 minute'), (request) =>
+    assistant.ask(parse(askBody, request.body).question),
+  );
 
   app.post('/rooms', limit(6, '10 minutes'), async (request, reply) => {
     const id = await requireUser(request);

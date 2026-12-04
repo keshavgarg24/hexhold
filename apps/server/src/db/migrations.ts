@@ -366,4 +366,18 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX messages_recipient ON messages (recipient_id, id DESC);
   CREATE INDEX chat_author ON chat_messages (author_id)
   `,
+  `
+  -- The link a room is listening to. No audio ever passes through the server.
+  ALTER TABLE rooms ADD COLUMN music JSONB;
+  ALTER TABLE rooms ADD COLUMN music_open BOOLEAN NOT NULL DEFAULT FALSE;
+
+  -- Reminders sent on the server's own initiative, so nobody is sent too many.
+  ALTER TABLE accounts ADD COLUMN nudges BOOLEAN NOT NULL DEFAULT TRUE;
+  CREATE TABLE nudges (
+    account_id  TEXT   NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    kind        TEXT   NOT NULL,
+    at          BIGINT NOT NULL
+  );
+  CREATE INDEX nudges_recent ON nudges (account_id, at DESC)
+  `,
 ];

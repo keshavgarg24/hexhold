@@ -316,6 +316,12 @@ export class RoomAdministration {
           target.id,
         ]);
         tell(`You can now enter ${record.name}.`);
+        this.gateway.notify(target.id, {
+          title: 'The gate is open',
+          body: `You were let into ${record.name}. Come and plant your flag.`,
+          channel: 'rooms',
+          data: { kind: 'approved', room: roomId },
+        });
         break;
       }
       case 'deny':

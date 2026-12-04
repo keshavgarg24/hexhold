@@ -244,6 +244,46 @@ export const WORK: Chapter[] = [
     summary: 'Public and private rooms, their kinds, maps and rules, and sprints.',
     topics: [
       {
+        id: 'invite',
+        title: 'Invite friends to a room',
+        also: 'invite friends share link code join deep link qr how to add people',
+        body: p(
+          'Open <b>Rooms</b>, then <b>My rooms</b>. <b>Invite</b> copies a link that holds the invite code; anyone who opens it can join. Rooms that are listed also have <b>Copy link</b>, which opens that room directly. On Android these links open in the app.',
+        ),
+      },
+      {
+        id: 'find',
+        title: 'Find a room for what you are doing',
+        also: 'suggest search public private request to join studying coding nearest',
+        body: p(
+          'Under <b>Find rooms</b>, choose studying, coding, writing and so on, and Pip suggests the busiest matching rooms. You can search public rooms and private by-request rooms by name, then join or ask to join. Hidden rooms never appear; they need an invite link or code.',
+        ),
+      },
+      {
+        id: 'music',
+        title: 'Music in rooms',
+        also: 'song spotify youtube apple music soundcloud play listen admin control',
+        body: p(
+          'Press the music button and paste a YouTube, Spotify, Apple Music or SoundCloud link. <b>Play for me</b> is heard only by you. In a room, the owner and moderators can <b>Play for the room</b>, and may let everyone change it. Each listener presses play, and the music comes straight from that service, so tracks are not kept in step between people and some services need your own account for full songs.',
+        ),
+      },
+      {
+        id: 'castles',
+        title: 'Find your castles again',
+        also: 'locate my capital castle lost where is my land',
+        body: p(
+          'Open <b>Places</b> on the website, or press the flag button on the app map. <b>My castles</b> lists your capital in every room with the land you hold; choose one to fly there.',
+        ),
+      },
+      {
+        id: 'app',
+        title: 'The Android app and notifications',
+        also: 'download apk install phone notifications reminders streak sounds play store',
+        body: p(
+          'The Android app can be downloaded from the <b>App</b> button until it reaches the Play Store. It sends presence checks, messages, room requests, sprint starts and, at most once a day, a reminder about your streak or land. Turn reminders or all notifications off under <b>Settings</b>.',
+        ),
+      },
+      {
         id: 'what-rooms',
         title: 'What a room is',
         also: 'group private game custom',

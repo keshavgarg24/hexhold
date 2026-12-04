@@ -25,6 +25,9 @@ export class Sprints {
   /** Rooms where a sprint is being created, so two hosts cannot start at once. */
   private readonly starting = new Set<string>();
 
+  /** Told when someone starts a block by hand, so absent members can be asked along. */
+  onStarted: (roomId: string, hostId: string, minutes: number) => void = () => {};
+
   constructor(
     private readonly db: Db,
     private readonly rooms: Rooms,
@@ -133,6 +136,7 @@ export class Sprints {
       this.starting.delete(roomId);
     }
     this.announce(roomId);
+    this.onStarted(roomId, accountId, input.minutes);
     return this.board(accountId, roomId);
   }
 

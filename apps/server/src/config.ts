@@ -53,6 +53,24 @@ const schema = z
     METRICS_TOKEN: z.string().min(16).optional(),
     /** Set to use the operator tools. They answer only requests made on the server itself. */
     OPS_TOKEN: z.string().min(24).optional(),
+    /** The Firebase service account file, base64 encoded. Without it, no Firebase notifications are sent. */
+    FCM_SERVICE_ACCOUNT: z.string().default(''),
+    /** A free Google AI Studio key lets the guide answer in its own words; without it, it quotes the guide. */
+    GEMINI_API_KEY: z.string().default(''),
+    GUIDE_MODEL: z
+      .string()
+      .regex(/^[a-z0-9.-]+$/)
+      .default('gemini-flash-lite-latest'),
+    /** Fingerprints of the Android app's signing certificates, so its links open in the app. */
+    ANDROID_CERT_SHA256: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean),
+      ),
     /** The oldest phone app this server still works with; older ones are asked to update. */
     MIN_APP_VERSION: z
       .string()

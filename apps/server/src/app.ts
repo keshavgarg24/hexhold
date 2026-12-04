@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import { PUBLIC_ROOM_ID } from '@hexhold/shared';
+import { MUSIC_FRAMES, PUBLIC_ROOM_ID } from '@hexhold/shared';
 import Fastify, { type FastifyError, type FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { Accounts } from './accounts/accounts';
@@ -18,15 +18,19 @@ import { Buddies } from './focus/buddies';
 import { Focus } from './focus/focus';
 import { Sprints } from './focus/sprints';
 import { NetworkPool } from './game/networkPool';
+import { Assistant } from './guide/assistant';
 import { registerApi } from './http/api';
 import { HttpError } from './http/errors';
 import { registerOps } from './http/ops';
 import { log } from './log';
 import { LoadGuard } from './ops/guard';
 import { Metrics } from './ops/metrics';
+import { Fcm, readServiceAccount } from './push/fcm';
+import { Nudges } from './push/nudges';
 import { Push } from './push/push';
 import { Gateway } from './realtime/gateway';
 import { RoomAdministration } from './rooms/admin';
+import { RoomExtras } from './rooms/extras';
 import { type Engine, Rooms } from './rooms/rooms';
 import { clientAddress, limitKey } from './security/clientIp';
 import { isOriginAllowed } from './security/origin';
@@ -49,7 +53,7 @@ export function securityHeaders(config: Pick<Config, 'WORLD_PUBLIC_URL' | 'TURNS
     'Content-Security-Policy': [
       "default-src 'self'",
       `script-src 'self'${check}`,
-      `frame-src 'self'${check}`,
+      `frame-src 'self' ${MUSIC_FRAMES.join(' ')}${check}`,
       "worker-src 'self' blob:",
       `img-src 'self' data: blob:${map}`,
       "style-src 'self' 'unsafe-inline'",
@@ -80,12 +84,15 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
   const gateway = new Gateway();
   const rooms = new Rooms({ db, earth, gateway, publicSeasonDays: config.SEASON_DAYS });
   gateway.attach(rooms);
-  const push = new Push(db);
+  const serviceAccount = readServiceAccount(config.FCM_SERVICE_ACCOUNT);
+  const push = new Push(db, fetch, serviceAccount && new Fcm(serviceAccount));
+  const nudges = new Nudges(db, push);
+  gateway.away = (id, note) => void push.toAccount(id, note);
   gateway.unseenMessage = (id, from) =>
     void push.toAccount(id, {
       title: 'New message',
       body: `From ${from}`,
-      data: { kind: 'message' },
+      data: { kind: 'message', from },
       channel: 'messages',
     });
   const focus = new Focus(db, rooms, (id, message) => {
@@ -103,6 +110,26 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
   });
   gateway.isFocusing = focus.isFocusing;
   const sprints = new Sprints(db, rooms, focus);
+  sprints.onStarted = (roomId, hostId, minutes) =>
+    void (async () => {
+      const room = await rooms.find(roomId);
+      if (!room || roomId === PUBLIC_ROOM_ID) return;
+      const members = await db.query<{ id: string }>(
+        'SELECT id FROM players WHERE room_id = $1 AND id <> $2 ORDER BY last_seen DESC LIMIT 100',
+        [roomId, hostId],
+      );
+      for (const { id } of members) {
+        gateway.notify(id, {
+          title: `${room.name} is starting together`,
+          body: `A ${minutes}-minute block just began. Join before it ends.`,
+          channel: 'rooms',
+          ttl: minutes * 60,
+          data: { kind: 'sprint', room: roomId },
+        });
+      }
+    })().catch((error) => log.warn('sprint notice failed', { error: (error as Error).message }));
+  const extras = new RoomExtras(db, rooms);
+  const assistant = new Assistant(config.GEMINI_API_KEY, config.GUIDE_MODEL);
   const accounts = new Accounts(db, rooms, config.JWT_SECRET);
   const social = new Social(db, rooms, gateway);
   const pool = config.NETWORK_WORKERS ? new NetworkPool(config.NETWORK_WORKERS, earth.directory) : null;
@@ -204,6 +231,22 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
       return metrics.render();
     });
   }
+
+  // Lets Android open this site's room links in the app, once its signing certificate is listed.
+  app.get('/.well-known/assetlinks.json', { config: { rateLimit: false } }, () =>
+    config.ANDROID_CERT_SHA256.length
+      ? [
+          {
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target: {
+              namespace: 'android_app',
+              package_name: 'com.holdyour.space',
+              sha256_cert_fingerprints: config.ANDROID_CERT_SHA256,
+            },
+          },
+        ]
+      : [],
+  );
 
   app.get('/health', { config: { rateLimit: false } }, () => ({ ok: true }));
   app.get('/ready', { config: { rateLimit: false } }, async (_request, reply) => {
@@ -308,6 +351,9 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
         support,
         lifecycle,
         push,
+        extras,
+        assistant,
+        db,
         connections: () => liveConnections,
       }),
     {
@@ -365,6 +411,9 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
         response.header('Cache-Control', cacheFor(path.slice(join(root).length).replaceAll('\\', '/')));
       },
     });
+    // Room and invite links open the game itself, which reads the address.
+    app.get('/r/:id', (_request, reply) => reply.sendFile('index.html'));
+    app.get('/join/:code', (_request, reply) => reply.sendFile('index.html'));
     // Single static pages with addresses of their own.
     app.get('/guide', (_request, reply) => reply.sendFile('guide/index.html'));
     for (const page of ['privacy', 'terms']) {
@@ -438,6 +487,10 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
     every(
       6 * 3_600_000,
       () => void support.prune().catch((error) => log.error('pruning failed', { error: error.message })),
+    ),
+    every(
+      15 * 60_000,
+      () => void nudges.run().catch((error) => log.error('nudges failed', { error: error.message })),
     ),
     every(HEARTBEAT_MS, () => {
       for (const socket of sockets()) {

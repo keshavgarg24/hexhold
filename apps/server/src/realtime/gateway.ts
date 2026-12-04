@@ -1,6 +1,7 @@
 import { type DirectMessage, type PlayerSummary, type ServerMessage, parseChannel } from '@hexhold/shared';
 import type { ChatBus } from '../chat/bus';
 import type { Load } from '../ops/guard';
+import type { Notification } from '../push/push';
 import type { Rooms } from '../rooms/rooms';
 import type { SocialEvents } from '../social/social';
 import type { Client, Shared } from './hub';
@@ -15,6 +16,8 @@ export class Gateway implements SocialEvents, ChatBus {
   count: (name: string, by?: number) => void = () => {};
   /** Called when a direct message arrives for someone who is not connected. */
   unseenMessage: (recipientId: string, fromName: string) => void = () => {};
+  /** Something worth a phone notification, for someone who is not connected. */
+  away: (recipientId: string, note: Notification) => void = () => {};
 
   /** Who has each conversation open. One set across all rooms. */
   private readonly listeners = new Map<string, Set<Client>>();
@@ -76,6 +79,11 @@ export class Gateway implements SocialEvents, ChatBus {
       if (authorId && client.playerId && social?.separated(authorId, client.playerId)) continue;
       client.transport.send(data);
     }
+  }
+
+  /** Sends a phone notification only when the player is not already looking. */
+  notify(playerId: string, note: Notification) {
+    if (!this.isOnline(playerId)) this.away(playerId, note);
   }
 
   toPlayer(playerId: string, message: ServerMessage) {
