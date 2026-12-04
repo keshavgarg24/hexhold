@@ -190,6 +190,7 @@ export const api = {
     email: string;
     message: string;
     context?: { cause?: string; page?: string };
+    turnstile?: string;
   }) => request<{ received: true }>('POST', '/support', { ...report, consent: true }),
   exportMyData: () => request<unknown>('GET', '/me/export'),
   eraseMe: (recoveryKey: string) => request<void>('DELETE', '/me', { recoveryKey }),

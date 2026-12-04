@@ -6,7 +6,7 @@ import { ApiError, api } from '../../src/api/client';
 import { API_URL } from '../../src/config';
 import { useSession } from '../../src/state/session';
 import { TOUCH, colors, radius } from '../../src/theme';
-import { Button, CheckRow, Field, Header, Notice, Screen, T } from '../../src/ui';
+import { Button, CheckRow, Field, Header, Notice, Screen, T, useHumanCheck } from '../../src/ui';
 
 export default function SignUp() {
   const [name, setName] = useState('');
@@ -17,6 +17,7 @@ export default function SignUp() {
   const [available, setAvailable] = useState<{ name: string; ok: boolean; why: string | null } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const check = useHumanCheck('register');
 
   const wanted = name.trim();
   const local = wanted ? nameProblem(wanted) : null;
@@ -46,11 +47,12 @@ export default function SignUp() {
     setBusy(true);
     setError('');
     try {
-      await useSession.getState().signedUp(await api.register(wanted, color));
+      await useSession.getState().signedUp(await api.register(wanted, color, check.token));
       // The router sends a signed-in player on from here by itself.
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'Something went wrong. Try again.');
     } finally {
+      check.reset();
       setBusy(false);
     }
   }
@@ -58,7 +60,14 @@ export default function SignUp() {
   return (
     <Screen
       header={<Header title="" />}
-      footer={<Button label="Create my explorer" onPress={submit} loading={busy} disabled={blocked} />}
+      footer={
+        <Button
+          label="Create my explorer"
+          onPress={submit}
+          loading={busy}
+          disabled={blocked || !check.passed}
+        />
+      }
     >
       <T v="display">Choose your name</T>
       <Field
@@ -110,6 +119,7 @@ export default function SignUp() {
           onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/privacy`)}
         />
       </View>
+      {check.view}
       {error ? <Notice tone="bad">{error}</Notice> : null}
     </Screen>
   );

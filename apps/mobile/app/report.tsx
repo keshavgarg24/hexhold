@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError, api } from '../src/api/client';
 import { TOUCH, colors } from '../src/theme';
-import { Button, CheckRow, Chip, Field, Header, Notice, Row, Screen, T } from '../src/ui';
+import { Button, CheckRow, Chip, Field, Header, Notice, Row, Screen, T, useHumanCheck } from '../src/ui';
 
 export default function Report() {
   const [reason, setReason] = useState<SupportReason>('problem');
@@ -13,6 +13,7 @@ export default function Report() {
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState('');
+  const check = useHumanCheck('support');
 
   async function send() {
     setState('sending');
@@ -23,9 +24,11 @@ export default function Report() {
         email: email.trim(),
         message: message.trim(),
         context: { cause: 'app', page: 'report' },
+        turnstile: check.token,
       });
       setState('sent');
     } catch (failure) {
+      check.reset();
       setState('idle');
       setError(
         failure instanceof ApiError && failure.status > 0 && failure.status < 500
@@ -54,7 +57,7 @@ export default function Report() {
           label="Send"
           onPress={send}
           loading={state === 'sending'}
-          disabled={!consent || !email.includes('@') || !message.trim()}
+          disabled={!consent || !email.includes('@') || !message.trim() || !check.passed}
         />
       }
     >
@@ -85,6 +88,7 @@ export default function Report() {
           You may email me about this.
         </T>
       </CheckRow>
+      {check.view}
       {error ? <Notice tone="bad">{error}</Notice> : null}
     </Screen>
   );
