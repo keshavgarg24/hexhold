@@ -532,53 +532,47 @@ export class Rooms {
     order = 'r.created_at DESC',
     offset = 0,
   ): Promise<RoomSummary[]> {
+    // One query for the whole list, including what the viewer is to each room.
+    const who = `$${params.length + 1}::text`;
     const rows = await this.db.query<Row>(
       `SELECT r.*, a.game_id AS owner_game_id, a.name AS owner_name,
+         EXISTS (SELECT 1 FROM players v WHERE v.room_id = r.id AND v.id = ${who}) AS is_member,
+         EXISTS (SELECT 1 FROM room_moderators d WHERE d.room_id = r.id AND d.account_id = ${who}) AS is_moderator,
+         EXISTS (SELECT 1 FROM room_requests q WHERE q.room_id = r.id AND q.account_id = ${who}) AS has_requested,
          (SELECT count(*) FROM players p WHERE p.room_id = r.id) AS members,
          (SELECT count(*) FROM players p WHERE p.room_id = r.id AND p.last_seen > ${Date.now() - 7 * 86_400_000}) AS active
        FROM rooms r LEFT JOIN accounts a ON a.id = r.owner_id
        WHERE ${where} ORDER BY ${order} LIMIT ${Math.floor(limit)} OFFSET ${Math.floor(offset)}`,
-      params,
+      [...params, viewer],
     );
-    return Promise.all(
-      rows.map(async (row) => {
-        const record = recordOf(row);
-        const isMember = !!viewer && (await this.isMember(record.id, viewer));
-        const isOwner = !!viewer && record.ownerId === viewer;
-        const role = !viewer ? null : ((await this.roleOf(record, viewer)) ?? (isMember ? 'member' : null));
-        const requested =
-          !!viewer &&
-          !isMember &&
-          (
-            await this.db.query('SELECT 1 FROM room_requests WHERE room_id = $1 AND account_id = $2', [
-              record.id,
-              viewer,
-            ])
-          ).length > 0;
-        // A private room's map and details are for its members.
-        return {
-          id: record.id,
-          name: record.name,
-          description: record.description,
-          visibility: record.visibility,
-          verification: record.verification,
-          announcement: record.visibility === 'private' && !isMember ? '' : record.announcement,
-          archived: record.archived,
-          role,
-          requested,
-          purpose: record.purpose,
-          owner: row.owner_game_id ? { gameId: row.owner_game_id, name: row.owner_name } : null,
-          members: Number(row.members),
-          online: this.engines.get(record.id)?.hub.playersOnline ?? 0,
-          map: record.map,
-          rules: record.rules,
-          createdAt: record.createdAt,
-          code: isMember || isOwner ? record.code : null,
-          isMember,
-          isOwner,
-        };
-      }),
-    );
+    return rows.map((row): RoomSummary => {
+      const record = recordOf(row);
+      const isMember: boolean = row.is_member;
+      const isOwner = !!viewer && record.ownerId === viewer;
+      const role = isOwner ? 'owner' : row.is_moderator ? 'moderator' : isMember ? 'member' : null;
+      // A private room's map and details are for its members.
+      return {
+        id: record.id,
+        name: record.name,
+        description: record.description,
+        visibility: record.visibility,
+        verification: record.verification,
+        announcement: record.visibility === 'private' && !isMember ? '' : record.announcement,
+        archived: record.archived,
+        role,
+        requested: !isMember && row.has_requested,
+        purpose: record.purpose,
+        owner: row.owner_game_id ? { gameId: row.owner_game_id, name: row.owner_name } : null,
+        members: Number(row.members),
+        online: this.engines.get(record.id)?.hub.playersOnline ?? 0,
+        map: record.map,
+        rules: record.rules,
+        createdAt: record.createdAt,
+        code: isMember || isOwner ? record.code : null,
+        isMember,
+        isOwner,
+      };
+    });
   }
 
   updateIdentity(accountId: string, change: { color?: string; avatar?: Identity['avatar'] }) {

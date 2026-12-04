@@ -208,7 +208,7 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
 
   app.get('/me/export', limit(6, '10 minutes'), async (request, reply) => {
     const data = await lifecycle.export(await requireUser(request));
-    reply.header('Content-Disposition', 'attachment; filename="my-hexhold-data.json"');
+    reply.header('Content-Disposition', 'attachment; filename="my-holdyour-data.json"');
     return data;
   });
 

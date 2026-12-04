@@ -6,6 +6,7 @@ const RETRY_LIMIT_BEFORE_UNHEALTHY = 5;
 export class Persister {
   private readonly queue: ChangeBatch[] = [];
   private active: Promise<void> | null = null;
+  private following: Promise<void> | null = null;
   private failures = 0;
 
   constructor(
@@ -17,11 +18,20 @@ export class Persister {
     return this.failures < RETRY_LIMIT_BEFORE_UNHEALTHY;
   }
 
+  /** Resolves once everything changed before this call has been offered to the database. */
   flush(): Promise<void> {
-    this.active ??= this.write().finally(() => {
-      this.active = null;
+    if (!this.active) {
+      this.active = this.write().finally(() => {
+        this.active = null;
+      });
+      return this.active;
+    }
+    // A save already under way may have missed the newest changes, so another follows it.
+    this.following ??= this.active.then(() => {
+      this.following = null;
+      return this.flush();
     });
-    return this.active;
+    return this.following;
   }
 
   private async write() {

@@ -356,7 +356,9 @@ export class Social {
       [id, other.id, Date.now()],
     );
     const rows = await this.db.query<Record<string, any>>(
-      `SELECT * FROM messages WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
+      // Written to match the messages_pair index, so one conversation never reads everyone's.
+      `SELECT * FROM messages WHERE LEAST(sender_id, recipient_id) = LEAST($1::text, $2::text)
+         AND GREATEST(sender_id, recipient_id) = GREATEST($1::text, $2::text)
        ORDER BY id DESC LIMIT $3`,
       [id, other.id, THREAD_LIMIT],
     );

@@ -361,4 +361,9 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX push_by_account ON push_devices (account_id, last_seen DESC)
   `,
+  `
+  CREATE INDEX messages_sender ON messages (sender_id, id DESC);
+  CREATE INDEX messages_recipient ON messages (recipient_id, id DESC);
+  CREATE INDEX chat_author ON chat_messages (author_id)
+  `,
 ];

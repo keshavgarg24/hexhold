@@ -19,6 +19,8 @@ ENV VITE_WORLD_URL=$VITE_WORLD_URL
 ARG VITE_OPERATOR_NAME=""
 ARG VITE_CONTACT_EMAIL=""
 ENV VITE_OPERATOR_NAME=$VITE_OPERATOR_NAME VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL
+# The web build needs more than Node's default on a 2 GB server.
+ENV NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm install --frozen-lockfile --filter '!@hexhold/worldgen' --filter '!@hexhold/mobile'
 COPY tsconfig.base.json ./
 COPY apps apps

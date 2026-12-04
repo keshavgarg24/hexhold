@@ -188,7 +188,8 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
     keyGenerator: (request) => addressOf(request),
     timeWindow: '1 minute',
     // Map files are cheap and cacheable, and a whole classroom may share one address while loading them.
-    allowList: (request) => !request.url.startsWith('/api/'),
+    // Judged by the route that matched: the raw address can be spelled many ways, such as /%61pi/.
+    allowList: (request) => !request.routeOptions.url?.startsWith('/api/'),
   });
   await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
 

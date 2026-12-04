@@ -208,7 +208,7 @@ export class Chat {
     this.remember(accountId, channel, body, at);
     await this.markRead(accountId, channel, id);
     if (access.ref.kind === 'lounge' && id % 200 === 0) await this.trim(channel);
-    const message = await this.one(id);
+    const message = await this.one(id, true);
     this.bus.publish(channel, { type: 'chat.message', message }, accountId);
     await this.notifyMentions(accountId, access.ref, message);
     return message;
@@ -397,7 +397,8 @@ export class Chat {
          q.id AS quoted_id, q.body AS quoted_body, q.removed AS quoted_removed, qa.name AS quoted_name
        FROM chat_messages m
        JOIN accounts a ON a.id = m.author_id
-       LEFT JOIN rooms o ON m.channel IN ('room:' || o.id) OR m.channel LIKE 'team:' || o.id || ':%'
+       LEFT JOIN rooms o ON o.id = CASE WHEN m.channel LIKE 'room:%' OR m.channel LIKE 'team:%'
+         THEN split_part(m.channel, ':', 2) END
        LEFT JOIN room_moderators md ON md.room_id = o.id AND md.account_id = m.author_id
        LEFT JOIN chat_messages q ON q.id = m.reply_to
        LEFT JOIN accounts qa ON qa.id = q.author_id
@@ -406,19 +407,24 @@ export class Chat {
     );
   }
 
-  private async build(rows: Row[], moderating: boolean): Promise<ChatMessage[]> {
+  /** `fresh` marks a message just written, which cannot have reactions or reports yet. */
+  private async build(rows: Row[], moderating: boolean, fresh = false): Promise<ChatMessage[]> {
     if (!rows.length) return [];
     const ids = JSON.stringify(rows.map((r) => Number(r.id)));
-    const extras = await this.db.query<Row>(
-      `SELECT r.message_id, r.reaction, a.game_id FROM chat_reactions r JOIN accounts a ON a.id = r.account_id
-       WHERE r.message_id IN (SELECT json_array_elements_text($1)::bigint)`,
-      [ids],
-    );
-    const reports = await this.db.query<Row>(
-      `SELECT message_id, count(*) AS n FROM chat_reports
-       WHERE message_id IN (SELECT json_array_elements_text($1)::bigint) GROUP BY message_id`,
-      [ids],
-    );
+    const [extras, reports] = fresh
+      ? [[], []]
+      : await Promise.all([
+          this.db.query<Row>(
+            `SELECT r.message_id, r.reaction, a.game_id FROM chat_reactions r JOIN accounts a ON a.id = r.account_id
+             WHERE r.message_id IN (SELECT json_array_elements_text($1)::bigint)`,
+            [ids],
+          ),
+          this.db.query<Row>(
+            `SELECT message_id, count(*) AS n FROM chat_reports
+             WHERE message_id IN (SELECT json_array_elements_text($1)::bigint) GROUP BY message_id`,
+            [ids],
+          ),
+        ]);
     const reported = new Map(reports.map((r) => [Number(r.message_id), Number(r.n)]));
     const reactions = new Map<number, ChatMessage['reactions']>();
     for (const r of extras) {
@@ -458,8 +464,8 @@ export class Chat {
     });
   }
 
-  private async one(id: number): Promise<ChatMessage> {
-    const [message] = await this.build(await this.select('m.id = $1', [id], 'LIMIT 1'), false);
+  private async one(id: number, fresh = false): Promise<ChatMessage> {
+    const [message] = await this.build(await this.select('m.id = $1', [id], 'LIMIT 1'), false, fresh);
     if (!message) throw new HttpError(404, 'That message is gone.');
     return message;
   }
