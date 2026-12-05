@@ -129,15 +129,16 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
       }
     })().catch((error) => log.warn('sprint notice failed', { error: (error as Error).message }));
   const extras = new RoomExtras(db, rooms);
-  const assistant = new Assistant(config.GEMINI_API_KEY, config.GUIDE_MODEL);
+  const assistant = new Assistant(config.GROQ_API_KEY, config.GUIDE_MODEL);
   const accounts = new Accounts(db, rooms, config.JWT_SECRET);
   const social = new Social(db, rooms, gateway);
   const pool = config.NETWORK_WORKERS ? new NetworkPool(config.NETWORK_WORKERS, earth.directory) : null;
   const chat = new Chat(db, rooms, social, gateway);
   const admin = new RoomAdministration(db, rooms, gateway, (roomId) => chat.forgetRoom(roomId));
-  const buddies = new Buddies(db, social, focus, (id, text) =>
-    gateway.toPlayer(id, { type: 'notice', text, tone: 'info' }),
-  );
+  const buddies = new Buddies(db, social, focus, (id, text) => {
+    gateway.toPlayer(id, { type: 'notice', text, tone: 'info' });
+    gateway.notify(id, { title: 'Focus buddies', body: text, channel: 'rooms', data: { kind: 'buddy' } });
+  });
   gateway.shared = { accounts, social, focus, chat, pool };
   const support = new Support(db, config.JWT_SECRET);
   const lifecycle = new Lifecycle(db, rooms, accounts, admin, focus, social, chat);

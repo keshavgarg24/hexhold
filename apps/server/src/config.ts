@@ -55,12 +55,12 @@ const schema = z
     OPS_TOKEN: z.string().min(24).optional(),
     /** The Firebase service account file, base64 encoded. Without it, no Firebase notifications are sent. */
     FCM_SERVICE_ACCOUNT: z.string().default(''),
-    /** A free Google AI Studio key lets the guide answer in its own words; without it, it quotes the guide. */
-    GEMINI_API_KEY: z.string().default(''),
+    /** A free Groq key lets the guide answer in its own words; without it, it quotes the guide. */
+    GROQ_API_KEY: z.string().default(''),
     GUIDE_MODEL: z
       .string()
-      .regex(/^[a-z0-9.-]+$/)
-      .default('gemini-flash-lite-latest'),
+      .regex(/^[a-z0-9./-]+$/)
+      .default('qwen/qwen3.8-27b'),
     /** Fingerprints of the Android app's signing certificates, so its links open in the app. */
     ANDROID_CERT_SHA256: z
       .string()

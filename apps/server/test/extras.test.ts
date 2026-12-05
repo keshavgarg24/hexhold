@@ -8,11 +8,13 @@ import { Push } from '../src/push/push';
 const habits = { idleDays: 1, streak: 4, usualHour: 19, cutOff: 0, accountAgeDays: 30 };
 
 test('a streak reminder waits for the usual hour and never comes at night', () => {
-  assert.equal(chooseNudge(habits, 12, 0), null);
+  assert.equal(chooseNudge(habits, 14, 0), null);
+  assert.equal(chooseNudge(habits, 10, 0)?.kind, 'plan');
+  assert.equal(chooseNudge(habits, 21, 0, ['streak'])?.kind, 'lastcall');
   assert.equal(chooseNudge(habits, 19, 0)?.kind, 'streak');
   assert.equal(chooseNudge(habits, 23, 0), null);
   assert.equal(chooseNudge({ ...habits, idleDays: 0 }, 19, 0), null);
-  assert.equal(chooseNudge({ ...habits, idleDays: 3, streak: 0 }, 19, 0), null);
+  assert.equal(chooseNudge({ ...habits, idleDays: 5, streak: 0 }, 19, 0), null);
 });
 
 test('the guide answers from its own chapters without any key', async () => {

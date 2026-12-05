@@ -129,7 +129,14 @@ export const musicBody = z.object({
 });
 
 export const nudgesBody = z.object({ on: z.boolean() });
-export const askBody = z.object({ question: z.string().trim().min(1).max(200) });
+export const askBody = z.object({
+  question: z.string().trim().min(1).max(300),
+  /** The last few turns, so follow-up questions make sense. */
+  history: z
+    .array(z.object({ mine: z.boolean(), text: z.string().max(1200) }))
+    .max(8)
+    .default([]),
+});
 
 export const musicAccessBody = z.object({ everyone: z.boolean() });
 

@@ -97,6 +97,12 @@ export class Gateway implements SocialEvents, ChatBus {
       tone: 'good',
       gameId: follower.gameId,
     });
+    this.notify(followeeId, {
+      title: 'A new follower',
+      body: `${follower.name} is following your journey.`,
+      channel: 'rooms',
+      data: { kind: 'follow', player: follower.gameId },
+    });
   }
 
   message(recipientId: string, message: DirectMessage, from: PlayerSummary) {

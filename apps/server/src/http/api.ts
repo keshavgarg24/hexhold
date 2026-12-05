@@ -556,9 +556,10 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     return { on };
   });
 
-  app.post('/guide/ask', limit(15, '1 minute'), (request) =>
-    assistant.ask(parse(askBody, request.body).question),
-  );
+  app.post('/guide/ask', limit(15, '1 minute'), (request) => {
+    const { question, history } = parse(askBody, request.body);
+    return assistant.ask(question, history);
+  });
 
   app.post('/rooms', limit(6, '10 minutes'), async (request, reply) => {
     const id = await requireUser(request);

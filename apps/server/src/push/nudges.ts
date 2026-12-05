@@ -2,11 +2,13 @@ import type { Db } from '../db/db';
 import { log } from '../log';
 import type { Notification, Push } from './push';
 
-// Reminders the server decides on by itself, from what each player actually does. At most one a day,
-// at the hour that player usually focuses, never at night, and never after they switch them off.
+// Reminders the server decides on by itself, from what each player actually does: up to three a day,
+// each of a different kind and hours apart, never at night, and never after they switch them off.
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const BATCH = 500;
+const PER_DAY = 3;
+const GAP = 4 * HOUR;
 const QUIET_BEFORE = 9;
 const QUIET_FROM = 22;
 const DEFAULT_HOUR = 18;
@@ -28,28 +30,52 @@ export function chooseNudge(
   habits: Habits,
   localHour: number,
   seed: number,
+  sent: readonly string[] = [],
 ): (Notification & { kind: string }) | null {
+  if (localHour < QUIET_BEFORE || localHour >= QUIET_FROM) return null;
+  const idle = habits.idleDays !== 0;
+  // A morning invitation to plan, and a last call in the evening, around the main reminder.
+  if (localHour < 12 && idle && habits.idleDays !== null && habits.idleDays <= 3 && !sent.includes('plan')) {
+    const [title, body] = pick<[string, string]>(
+      [
+        ['Good morning, keeper', 'Pick the one thing that matters today. Pip will time it.'],
+        ['A fresh day on your land', 'One small session now makes the rest easier.'],
+        ['What are we finishing today?', 'Write one task and take your first hexagon of the day.'],
+      ],
+      seed,
+    );
+    return { kind: 'plan', channel: 'game', title, body, data: { kind: 'plan' } };
+  }
+  if (localHour >= 20 && idle && habits.streak >= 1 && habits.idleDays === 1 && !sent.includes('lastcall')) {
+    return {
+      kind: 'lastcall',
+      channel: 'streak',
+      title: 'Last call for your flame',
+      body: `Fifteen minutes saves your ${habits.streak}-day streak.`,
+      data: { kind: 'lastcall' },
+    };
+  }
   const hour = Math.max(QUIET_BEFORE, Math.min(QUIET_FROM - 1, habits.usualHour ?? DEFAULT_HOUR));
-  if (localHour < hour || localHour >= QUIET_FROM) return null;
+  if (localHour < hour) return null;
   const note = (kind: string, channel: 'streak' | 'game', lines: [string, string][]) => {
     const [title, body] = pick(lines, seed);
     return { kind, channel, title, body, data: { kind } };
   };
   const { idleDays, streak, cutOff } = habits;
-  if (idleDays === 1 && streak >= 2) {
+  if (idleDays === 1 && streak >= 2 && !sent.includes('streak')) {
     return note('streak', 'streak', [
       [`Your ${streak}-day flame is flickering`, 'One focus session keeps it lit. Even a short one.'],
       [`Day ${streak + 1} is waiting`, 'Your explorer packed the bags. Only you are missing.'],
       ['Pip is staring at the timer', `${streak} days in a row. Shall we make it ${streak + 1}?`],
     ]);
   }
-  if (cutOff > 0 && idleDays !== 0) {
+  if (cutOff > 0 && idleDays !== 0 && !sent.includes('defend')) {
     return note('defend', 'game', [
       ['Your border is cut off', `${cutOff} hexagons will go wild unless you reconnect them.`],
       ['The wilds are creeping in', `${cutOff} of your hexagons have lost supply.`],
     ]);
   }
-  if (idleDays === 2 || idleDays === 4 || idleDays === 7 || idleDays === 14) {
+  if (!sent.includes('comeback') && [2, 3, 4, 7, 10, 14, 21, 30].includes(idleDays ?? 0)) {
     return note('comeback', 'game', [
       ['Your castle misses you', 'The torches are still lit. Twenty-five minutes is plenty.'],
       ['It has been quiet on your land', 'Come back, finish one thing and claim another hexagon.'],
@@ -79,8 +105,9 @@ export class Nudges {
        WHERE a.nudges AND a.suspended_at IS NULL
          AND EXISTS (SELECT 1 FROM push_devices d WHERE d.account_id = a.id)
          AND NOT EXISTS (SELECT 1 FROM nudges n WHERE n.account_id = a.id AND n.at > $1)
-       ORDER BY random() LIMIT $2`,
-      [now - 20 * HOUR, BATCH],
+         AND (SELECT count(*) FROM nudges n WHERE n.account_id = a.id AND n.at > $2) < $3
+       ORDER BY random() LIMIT $4`,
+      [now - GAP, now - 20 * HOUR, PER_DAY, BATCH],
     );
     let sent = 0;
     for (const account of due) {
@@ -88,7 +115,16 @@ export class Nudges {
       const localHour = new Date(now + offset).getUTCHours();
       if (localHour < QUIET_BEFORE || localHour >= QUIET_FROM) continue;
       const habits = await this.habits(account.id, offset, Number(account.created_at));
-      const nudge = chooseNudge(habits, localHour, Math.floor((now + offset) / DAY));
+      const earlier = await this.db.query<{ kind: string }>(
+        'SELECT kind FROM nudges WHERE account_id = $1 AND at > $2',
+        [account.id, now - 20 * HOUR],
+      );
+      const nudge = chooseNudge(
+        habits,
+        localHour,
+        Math.floor((now + offset) / DAY),
+        earlier.map((n) => n.kind),
+      );
       if (!nudge) continue;
       const { kind, ...note } = nudge;
       // Recorded first, so a failure to send is not retried into a stream of messages.
