@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.holdyour.space",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "holdyour.space uses your location only when you press Find me, to show your corner of the map. It never leaves your phone."
+        "NSLocationWhenInUseUsageDescription": "holdyour.space uses your location only when you press Find me, to show your corner of the map. Your position is not sent to our server; the map provider sees which area you view."
       },
       "icon": "./assets/icon.png",
       "associatedDomains": ["applinks:holdyour.space"]
@@ -63,7 +63,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "holdyour.space uses your location only when you press Find me."
+          "locationWhenInUsePermission": "holdyour.space uses your location only to show your corner of the map. The map provider sees which area you view."
         }
       ],
       [
