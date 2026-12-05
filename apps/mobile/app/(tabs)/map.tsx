@@ -175,7 +175,10 @@ export default function MapTab() {
     try {
       const { status: permission } = await Location.requestForegroundPermissionsAsync();
       if (permission !== 'granted') {
-        toast('Allow location in your phone’s settings to find yourself. Your position is not sent to our server.', 'bad');
+        toast(
+          'Allow location in your phone’s settings to find yourself. Your position is not sent to our server.',
+          'bad',
+        );
         return;
       }
       const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });

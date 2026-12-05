@@ -25,6 +25,15 @@ test('the guide answers from its own chapters without any key', async () => {
   assert.ok(!answer.answer.includes('<'));
 });
 
+test('Hinglish questions find the right chapter', async () => {
+  const guide = new Assistant('', 'none');
+  const music = await guide.ask('bhai gaane kaise chalau room me');
+  assert.ok(
+    music.sources.some((s) => s.title === 'Music in rooms'),
+    JSON.stringify(music.sources),
+  );
+});
+
 test('a model failure falls back to the guide', async () => {
   const failing = async () => new Response('no', { status: 500 });
   const answer = await new Assistant('key', 'm', failing as typeof fetch).ask('how do walls work?');
