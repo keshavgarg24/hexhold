@@ -4,13 +4,52 @@
   import { untrack } from 'svelte';
   import Pip from '../brand/Pip.svelte';
   import { api } from '../state/api';
+  import { companions } from '../state/companions.svelte';
   import { game } from '../state/game.svelte';
   import { stored } from '../state/session';
 
   const MINE = 'hexhold.myMusic';
-  let open = $state<'music' | 'ask' | null>(null);
+  const open = $derived(companions.open);
+  const close = () => (companions.open = null);
   let shared = $state.raw<RoomMusicState | null>(null);
   let own = $state(stored.get(MINE) ?? '');
+  const SAVED = 'hexhold.playlists';
+  const READY = [
+    { name: 'Lo-fi beats', url: 'https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn' },
+    { name: 'Deep focus', url: 'https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ' },
+    { name: 'Peaceful piano', url: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO' },
+  ];
+  const readSaved = (): { name: string; url: string }[] => {
+    try {
+      const list = JSON.parse(stored.get(SAVED) ?? '[]');
+      return Array.isArray(list) ? list.filter((p) => parseMusic(String(p?.url))) : [];
+    } catch {
+      return [];
+    }
+  };
+  let saved = $state(readSaved());
+  let name = $state('');
+  const keep = () => stored.set(SAVED, JSON.stringify(saved));
+
+  function save() {
+    const track = parseMusic(link);
+    if (!track) return void (problem = 'Paste a playlist or song link first.');
+    saved = [{ name: name.trim() || `${MUSIC_NAMES[track.provider]} mix`, url: track.url }, ...saved.filter((p) => p.url !== track.url)].slice(0, 20);
+    keep();
+    name = '';
+    link = '';
+    problem = '';
+  }
+
+  const drop = (url: string) => {
+    saved = saved.filter((p) => p.url !== url);
+    keep();
+  };
+
+  function play(url: string) {
+    own = url;
+    stored.set(MINE, url);
+  }
   let link = $state('');
   let problem = $state('');
   /** The room's player starts only once the listener asks, so nothing loads or plays by surprise. */
@@ -20,6 +59,9 @@
   const mine = $derived(own ? parseMusic(own) : null);
   const theirs = $derived(shared?.music ? parseMusic(shared.music.url) : null);
   const playing = $derived(mine ?? (listening ? theirs : null));
+  $effect(() => {
+    companions.playing = !!playing;
+  });
 
   $effect(() => {
     const room = roomId;
@@ -72,11 +114,12 @@
   async function ask(text: string) {
     const asked = text.trim();
     if (!asked || thinking) return;
+    const history = lines.slice(1).slice(-6).map((l) => ({ mine: l.mine, text: l.text.slice(0, 1200) }));
     lines.push({ mine: true, text: asked });
     question = '';
     thinking = true;
     try {
-      const reply = await api.ask(asked);
+      const reply = await api.ask(asked, history);
       lines.push({ mine: false, text: reply.answer, sources: reply.sources });
     } catch (failure) {
       lines.push({ mine: false, text: (failure as Error).message });
@@ -91,16 +134,13 @@
   });
 </script>
 
-<nav class="launch" aria-label="Music, guide and help">
-  <button class="piece" aria-pressed={open === 'music'} class:live={!!playing} onclick={() => (open = open === 'music' ? null : 'music')} aria-label="Music">♪</button>
-  <button class="piece" aria-pressed={open === 'ask'} onclick={() => (open = open === 'ask' ? null : 'ask')} aria-label="Ask Pip">?</button>
-  <a class="piece" href="/guide" target="_blank" rel="noopener" aria-label="Open the guide">Guide</a>
-  <a class="piece" href="https://github.com/keshavgarg24/hexhold/releases/latest" target="_blank" rel="noopener" title="Android app: coming soon to the Play Store. Download it here until then.">App</a>
-</nav>
+{#if open}
+  <button class="scrim" aria-label="Close" onclick={close}></button>
+{/if}
 
 <!-- Kept in the page while closed, so closing the card does not stop the music. -->
 <section class="card surface" class:shut={open !== 'music'} aria-label="Music" inert={open !== 'music'}>
-  <header><strong>Music</strong><button class="link" onclick={() => (open = null)}>Close</button></header>
+  <header><strong>Music</strong><button class="link" onclick={close}>Close</button></header>
   {#if playing}
     <iframe
       title="{MUSIC_NAMES[playing.provider]} player"
@@ -131,6 +171,20 @@
     {#if listening && !mine}<button class="link" onclick={() => (listening = false)}>Stop listening</button>{/if}
     {#if shared?.canChange && shared.music}<button class="link" onclick={() => change(() => api.setRoomMusic(roomId, ''))}>Stop for the room</button>{/if}
   </div>
+  <h3>My playlists</h3>
+  <div class="save">
+    <input bind:value={name} maxlength="40" placeholder="Name for the link above" aria-label="Playlist name" />
+    <button class="piece" onclick={save} disabled={!link.trim()}>Save</button>
+  </div>
+  <ul class="lists">
+    {#each [...saved, ...READY] as list (list.url)}
+      <li>
+        <button class="pick" aria-pressed={own === list.url} onclick={() => play(list.url)}>▶ {list.name}</button>
+        {#if shared?.canChange}<button class="link" onclick={() => change(() => api.setRoomMusic(roomId, list.url))}>For room</button>{/if}
+        {#if saved.some((p) => p.url === list.url)}<button class="link" aria-label="Remove {list.name}" onclick={() => drop(list.url)}>Remove</button>{/if}
+      </li>
+    {/each}
+  </ul>
   {#if shared?.canSetAccess}
     <label class="check"><input type="checkbox" checked={shared.everyone} onchange={(e) => change(() => api.setMusicAccess(roomId, e.currentTarget.checked))} /> Everyone here may change the music</label>
   {/if}
@@ -139,7 +193,7 @@
 
 {#if open === 'ask'}
   <section class="card surface" aria-label="Ask Pip">
-    <header><span class="who"><Pip size={44} mood={thinking ? 'think' : 'hello'} /><strong>Pip, your guide</strong></span><button class="link" onclick={() => (open = null)}>Close</button></header>
+    <header><span class="who"><Pip size={44} mood={thinking ? 'think' : 'hello'} /><strong>Pip, your guide</strong></span><button class="link" onclick={close}>Close</button></header>
     <div class="log" bind:this={log} aria-live="polite">
       {#each lines as line, i (i)}
         <p class="bubble" class:mine={line.mine}>{line.text}</p>
@@ -153,49 +207,47 @@
       <div class="row">{#each STARTERS as starter (starter)}<button class="piece" onclick={() => ask(starter)}>{starter}</button>{/each}</div>
     {/if}
     <form class="send" onsubmit={(e) => (e.preventDefault(), void ask(question))}>
-      <input bind:value={question} maxlength="200" placeholder="Ask in your own words" aria-label="Your question" />
+      <input bind:value={question} maxlength="300" placeholder="Ask in your own words" aria-label="Your question" />
       <button class="piece gold" disabled={!question.trim() || thinking}>Ask</button>
     </form>
   </section>
 {/if}
 
 <style>
-  .launch {
-    position: fixed;
-    left: max(8px, env(safe-area-inset-left));
-    top: 42%;
-    z-index: 5;
-    display: grid;
-    gap: 8px;
-  }
-  .launch .piece { width: 46px; padding: 8px 0; text-align: center; text-decoration: none; font-size: 0.8rem; font-weight: 800; }
-  /* On narrow screens a row under the chat button keeps clear of the cards below. */
-  @media (max-width: 900px) {
-    .launch { top: 264px; display: flex; left: auto; right: max(8px, env(safe-area-inset-right)); }
-  }
-  .live { outline: 2px solid var(--good); }
+  /* One companion at a time, in a drawer above the map and everything on it. */
+  .scrim { position: fixed; inset: 0; z-index: 29; border: 0; background: rgb(4 18 29 / 0.55); cursor: default; }
   .card {
     position: fixed;
-    left: max(62px, env(safe-area-inset-left));
-    bottom: 16px;
-    z-index: 6;
-    width: min(360px, calc(100vw - 74px));
-    max-height: min(560px, calc(100dvh - 32px));
+    right: 12px;
+    bottom: 12px;
+    z-index: 30;
+    width: min(390px, calc(100vw - 24px));
+    max-height: min(640px, calc(100dvh - 72px));
     overflow-y: auto;
-    display: grid;
-    gap: 9px;
-    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
   }
-  .card.shut { visibility: hidden; pointer-events: none; left: -9999px; }
+  .card > * { flex: none; }
+  .card.shut { visibility: hidden; pointer-events: none; left: -9999px; right: auto; }
+  @media (max-width: 760px) {
+    .card { left: 0; right: 0; bottom: 0; width: auto; border-radius: 20px 20px 0 0; max-height: 86dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  }
   header { display: flex; justify-content: space-between; align-items: center; }
-  .who { display: flex; align-items: center; gap: 6px; }
+  .who { display: flex; align-items: center; gap: 8px; }
   iframe { width: 100%; border: 0; border-radius: 12px; }
-  form { display: grid; gap: 7px; }
-  .send { grid-template-columns: 1fr auto; }
-  .row { display: flex; flex-wrap: wrap; gap: 7px; }
+  form { display: grid; gap: 8px; }
+  h3 { font-size: 0.8rem; color: var(--mist); }
+  .send, .save { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 0.82rem; }
-  .log { display: grid; gap: 7px; max-height: 300px; overflow-y: auto; align-content: start; }
-  .bubble { background: var(--field); border-radius: 12px 12px 12px 3px; padding: 8px 11px; white-space: pre-line; font-size: 0.86rem; justify-self: start; }
-  .bubble.mine { background: var(--gold); color: #25180a; border-radius: 12px 12px 3px 12px; justify-self: end; }
+  .lists { list-style: none; display: grid; gap: 6px; }
+  .lists li { display: flex; align-items: center; gap: 8px; background: var(--panel-raised); border-radius: 11px; padding: 4px 10px 4px 4px; }
+  .pick { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 7px 8px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pick[aria-pressed='true'] { color: var(--gold); font-weight: 800; }
+  .card .log { flex: 1 1 auto; min-height: 160px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { align-self: flex-start; max-width: 88%; background: var(--field); border-radius: 16px 16px 16px 4px; padding: 9px 13px; white-space: pre-line; font-size: 0.88rem; }
+  .bubble.mine { align-self: flex-end; background: var(--gold); color: #25180a; border-radius: 16px 16px 4px 16px; }
   .source { font-size: 0.76rem; }
 </style>

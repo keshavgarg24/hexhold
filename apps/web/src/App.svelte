@@ -10,7 +10,6 @@
   import { tour } from './lib/state/tour.svelte';
   import { closePanel, openPanel, ui } from './lib/state/ui.svelte';
   import './lib/ui/hud.css';
-  import Credits from './lib/ui/Credits.svelte';
   import PlaceSearch from './lib/ui/search/PlaceSearch.svelte';
   import AwayDialog from './lib/ui/AwayDialog.svelte';
   import Brand from './lib/ui/Brand.svelte';
@@ -34,6 +33,7 @@
   import Tour from './lib/ui/Tour.svelte';
   import Welcome from './lib/ui/Welcome.svelte';
   import Companions from './lib/ui/Companions.svelte';
+  import AppBanner from './lib/ui/AppBanner.svelte';
 
   let map = $state<ReturnType<typeof WorldMap>>();
   let account = $state<Account | null>(null);
@@ -97,7 +97,6 @@
         {:else if !hasSession && !ui.panel}
           <Welcome onaccount={(created) => ((account = created), (onboarding = true))} ontour={() => tour.restart()} />
         {/if}
-        <Credits />
       </div>
     </div>
 
@@ -163,6 +162,7 @@
   {#if support.open}<SupportDialog />{/if}
 
   <Companions />
+  <AppBanner />
 
   <Eggs bind:parchment taps={crestTaps} />
 </main>

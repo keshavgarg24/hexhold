@@ -39,4 +39,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     .catch((error: Error) => console.warn('Offline caching is off', error));
 }
 
-export default mount(App, { target: document.getElementById('app') as HTMLElement });
+const target = document.getElementById('app') as HTMLElement;
+// The page carries a plain description for search engines; the game replaces it.
+target.replaceChildren();
+
+export default mount(App, { target });

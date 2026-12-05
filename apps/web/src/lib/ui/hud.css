@@ -6,7 +6,7 @@
 .hud {
   --side: clamp(272px, 29vw, 380px);
   position: fixed;
-  inset: 0;
+  inset: var(--banner, 0px) 0 0;
   z-index: 3;
   pointer-events: none;
   display: grid;
@@ -289,7 +289,7 @@
     display: none;
   }
   .hud:has(.chat.open)
-    :is(.hud-brand, .hud-search, .hud-side, .hud-middle, .hud-corner, .hud-dock, .hud-left > details) {
+    :is(.hud-brand, .hud-search, .hud-side, .hud-middle, .hud-corner, .hud-dock, .hud-left) {
     visibility: hidden;
   }
 }
@@ -299,5 +299,37 @@
   .hud {
     gap: 7px;
     padding-block: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hud .hud-side .side {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: end;
+    gap: 5px;
+  }
+  .hud:has(.views .menu) .hud-side .side {
+    display: flex;
+  }
+  /* Short phones: the map buttons go in a row rather than stacking over the card. */
+  .hud-corner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hud .hud-tools {
+    order: -1;
+    justify-content: flex-end;
+  }
+  .hud .hud-tools > .tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .hud .hud-card {
+    flex: 0 1 auto;
+  }
+  .hud .hud-corner {
+    justify-content: flex-end;
   }
 }

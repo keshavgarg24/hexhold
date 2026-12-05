@@ -264,7 +264,7 @@ export const WORK: Chapter[] = [
         title: 'Music in rooms',
         also: 'song spotify youtube apple music soundcloud play listen admin control',
         body: p(
-          'Press the music button and paste a YouTube, Spotify, Apple Music or SoundCloud link. <b>Play for me</b> is heard only by you. In a room, the owner and moderators can <b>Play for the room</b>, and may let everyone change it. Each listener presses play, and the music comes straight from that service, so tracks are not kept in step between people and some services need your own account for full songs.',
+          'Press the music button and paste a YouTube, Spotify, Apple Music or SoundCloud link. <b>Play for me</b> is heard only by you. In a room, the owner and moderators can <b>Play for the room</b>, and may let everyone change it. Each listener presses play, and the music comes straight from that service, so tracks are not kept in step between people and some services need your own account for full songs. Playlist links work too: name one and press <b>Save</b> to keep it under <b>My playlists</b>, or start with a ready-made focus list.',
         ),
       },
       {

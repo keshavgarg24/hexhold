@@ -242,9 +242,10 @@ export const api = {
   setMusicAccess: (roomId: string, everyone: boolean) =>
     request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music/access`, { everyone }),
   castles: () => request<Castle[]>('GET', '/me/castles'),
-  ask: (question: string) =>
+  ask: (question: string, history: { mine: boolean; text: string }[] = []) =>
     request<{ answer: string; sources: { id: string; title: string }[] }>('POST', '/guide/ask', {
       question,
+      history,
     }),
   focusHeat: () => request<[number, number, number][]>('GET', '/heat/focus'),
 };

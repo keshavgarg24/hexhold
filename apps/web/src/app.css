@@ -214,3 +214,15 @@ h3 {
     animation: none !important;
   }
 }
+
+/* Cards in lists: rooms, castles, tasks. */
+.tile-list > li {
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+}
+.chip {
+  display: inline-block;
+  border-radius: 99px;
+  padding: 3px 12px;
+  background: var(--field);
+}

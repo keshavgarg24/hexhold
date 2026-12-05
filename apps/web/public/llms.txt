@@ -1,0 +1,18 @@
+# holdyour.space
+
+> A free focus timer and study-with-friends app where finished work claims hexagons on a real map of the Earth. Study rooms, coding sprints, streaks, tasks and shared music.
+
+Free. Runs in the browser; Android app available. Made by Keshav Garg (https://keshavgarg.com).
+
+## Focus timer with a reason to return
+Pomodoro, deep work and custom sessions, tasks, daily and weekly goals, streaks and insights.
+
+## Study and work with others
+Public, by-request and hidden rooms, group sprints, chat, focus buddies and room music from Spotify, YouTube, Apple Music or SoundCloud.
+
+## Claim the real Earth
+Finished focus earns supplies that claim hexagons. Found a castle, keep it supplied and make allies.
+
+## Links
+- App: https://holdyour.space/
+- Guide: https://holdyour.space/guide

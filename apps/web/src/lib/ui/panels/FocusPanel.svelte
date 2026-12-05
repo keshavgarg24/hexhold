@@ -4,7 +4,7 @@
     FLAG_NAMES,
     FOCUS_DAILY_REWARDED_MINUTES,
     FOCUS_PARTIAL_MINUTES,
-    FOCUS_PRESETS,
+    
     LEVEL_NAMES,
     dayKey,
   } from '@hexhold/shared';
@@ -24,6 +24,12 @@
   const offset = -new Date().getTimezoneOffset();
 
   let minutes = $state(25);
+  const MODES = [
+    { name: 'Warm up', minutes: 15, icon: '🌱', about: 'get moving' },
+    { name: 'Pomodoro', minutes: 25, icon: '🍅', about: 'one clear task' },
+    { name: 'Deep work', minutes: 50, icon: '🧠', about: 'hard problems' },
+    { name: 'Expedition', minutes: 90, icon: '🏔️', about: 'long haul' },
+  ];
   let goal = $state('');
   let taskId = $state('');
   let shareGoal = $state(false);
@@ -155,12 +161,14 @@
         </select>
       </label>
     {/if}
-    <div class="row" role="group" aria-label="Session length">
-      {#each FOCUS_PRESETS as preset (preset)}
-        <button type="button" class="piece" aria-pressed={minutes === preset} onclick={() => (minutes = preset)}>{preset} min</button>
+    <div class="modes" role="group" aria-label="Session length">
+      {#each MODES as mode (mode.minutes)}
+        <button type="button" class="mode" aria-pressed={minutes === mode.minutes} onclick={() => (minutes = mode.minutes)}>
+          <span aria-hidden="true">{mode.icon}</span><b>{mode.name}</b><small>{mode.minutes} min · {mode.about}</small>
+        </button>
       {/each}
-      <input class="custom" type="number" min="5" max="180" bind:value={minutes} aria-label="Minutes" />
     </div>
+    <label class="field">Or choose your own length (minutes)<input type="number" min="5" max="180" bind:value={minutes} /></label>
     <label class="check"><input type="checkbox" bind:checked={shareGoal} />Let others in this room read my goal</label>
     <label class="check"><input type="checkbox" checked={focusState.sound} onchange={(e) => focusState.setSound(e.currentTarget.checked)} />Chime and notify me when time is up</label>
     {#if presence.canDetect}
@@ -173,7 +181,7 @@
         {Number(minutes) >= CHECK_MIN_MINUTES ? 'At moments only the server knows, you will be asked to confirm you are there; supplies follow the share you answer.' : `Under ${CHECK_MIN_MINUTES} minutes there are no checks, so it earns half.`}
       {/if}
     </p>
-    <button class="piece gold" disabled={busy || !goal.trim() || !(minutes >= 5 && minutes <= 180)}>Start focusing</button>
+    <button class="piece gold start" disabled={busy || !goal.trim() || !(minutes >= 5 && minutes <= 180)}>{goal.trim() ? `Start ${minutes} minutes` : 'Name your goal to start'}</button>
   </form>
 {/if}
 
@@ -263,6 +271,12 @@
 {/if}
 
 <style>
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mode { display: grid; gap: 1px; text-align: left; padding: 10px 12px; border: 2px solid var(--rim); border-radius: 14px; background: var(--panel-raised); cursor: pointer; }
+  .mode span { font-size: 1.3rem; }
+  .mode small { color: var(--mist); font-size: 0.7rem; }
+  .mode[aria-pressed='true'] { border-color: var(--gold); box-shadow: 0 4px 0 var(--gold-deep); }
+  .start { padding-block: 13px; font-size: 1rem; }
   .result { background: var(--panel-raised); border-radius: 12px; padding: 12px; display: grid; gap: 6px; }
   .custom { width: 84px !important; }
   .trust { display: flex; gap: 12px; align-items: center; background: var(--panel-raised); border-radius: 12px; padding: 10px 12px; font-size: 0.8rem; }

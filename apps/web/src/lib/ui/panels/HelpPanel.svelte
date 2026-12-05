@@ -152,6 +152,13 @@
 
 <p class="muted">Made by <a href="https://keshavgarg.com" target="_blank" rel="noopener">keshavgarg.com</a></p>
 
+
+<details class="credits">
+  <summary>Map credits</summary>
+  <p class="muted">Copernicus Global Land Cover 100 m and <a href="https://www.geonames.org/" rel="noreferrer" target="_blank">GeoNames</a> (both CC BY 4.0), Natural Earth, Mapzen terrain tiles on AWS, and the climate map of Beck et al. 2018 (CC BY 4.0). Drawn with MapLibre.</p>
+  <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/guide">Guide</a></p>
+</details>
+
 <style>
   a.piece {
     text-align: center;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { companions, toggle } from '../state/companions.svelte';
   import { game } from '../state/game.svelte';
   import { openPanel } from '../state/ui.svelte';
   import ViewSwitcher from './ViewSwitcher.svelte';
@@ -13,11 +14,14 @@
     {#if leader}<span style:background={leader.color}></span>{leader.name} leads{:else}Standings{/if}
   </button>
   <ViewSwitcher />
+  <button class="piece" class:live={companions.playing} aria-pressed={companions.open === 'music'} onclick={() => toggle('music')}>♪ Music</button>
+  <button class="piece gold" aria-pressed={companions.open === 'ask'} onclick={() => toggle('ask')}>Ask Pip</button>
 </nav>
 
 <style>
   .side { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; align-content: flex-start; gap: 8px; max-width: 100%; max-height: 100%; min-height: 0; }
   .side > .piece { flex: none; }
+  .live { outline: 2px solid var(--good); }
   .leader { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .leader span { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 
