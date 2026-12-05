@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import { BUILT_IN_EMOTES, CHAT_EDIT_MS, CHAT_MAX, CHAT_REACTIONS, type ChatMessage, type Emote } from '@hexhold/shared';
   import { tick, untrack } from 'svelte';
   import Avatar from '../../avatar/Avatar.svelte';
@@ -198,7 +199,7 @@
     </li>
   {:else}
     {#if !waiting.length}
-      <li class="center muted">{chatState.loading ? 'Loading' : 'No messages yet. Say the first thing.'}</li>
+      <li class="center muted">{#if chatState.loading}<Loader label="Gathering the chatter" />{:else}No messages yet. Say the first thing.{/if}</li>
     {/if}
   {/each}
   {#each waiting as item (item.key)}
@@ -234,6 +235,12 @@
         {/each}
       </div>
     {/if}
+    <div class="quickbar" role="group" aria-label="Add an emoji">
+      {#each ['😀', '😂', '🔥', '👏', '💪', '🎯', '☕', '❤️'] as emoji (emoji)}
+        <button type="button" onclick={() => ((draft += emoji), input?.focus())}>{emoji}</button>
+      {/each}
+      <small title="**bold**, *italic*, `code`, ||spoiler||">**bold** ||spoiler||</small>
+    </div>
     <div class="compose">
       <button class="piece" type="button" aria-pressed={picking} onclick={showEmotes} title="Perform an emote on the map">Emote</button>
       <textarea bind:this={input} bind:value={draft} onkeydown={keys} oninput={() => chatState.sendTyping()} maxlength={CHAT_MAX} rows="1" placeholder={page?.slowSeconds ? `Message (every ${page.slowSeconds}s)` : 'Message'} aria-label="Message"></textarea>
@@ -278,6 +285,10 @@
   .suggest .piece { padding: 4px 8px; font-size: 0.76rem; }
   .emotes { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow-y: auto; }
   .emotes button { border: 0; background: var(--panel-raised); border-radius: 8px; padding: 3px; cursor: pointer; }
+  .quickbar { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .quickbar button { border: 0; background: none; border-radius: 8px; padding: 2px 5px; cursor: pointer; font-size: 1rem; }
+  .quickbar button:hover { background: var(--panel-raised); }
+  .quickbar small { margin-left: auto; white-space: nowrap; padding-left: 8px; }
   .compose { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: end; }
   textarea { resize: none; field-sizing: content; max-height: 110px; min-height: 42px; border-radius: 20px; padding: 10px 14px; min-width: 0; }
   @media (max-width: 760px) { textarea { font-size: 16px; } .compose .piece { min-height: 42px; } }

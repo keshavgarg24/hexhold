@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import {
     type MemberAction,
     PURPOSES,
@@ -117,7 +118,7 @@
 <button class="link" onclick={() => openPanel('rooms')}>‹ All rooms</button>
 {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 {#if !admin}
-  {#if !problem}<p class="muted">Loading the room</p>{/if}
+  {#if !problem}<Loader label="Opening the room" />{/if}
 {:else}
   <h3>{admin.room.name} {#if admin.room.archived}<span class="chip">Archived</span>{/if}</h3>
   <p class="muted">You are the {admin.room.role}. {count(admin.members.length, 'member')}. This week: {count(minutes, 'focused minute')}, {verified} verified.</p>

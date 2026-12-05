@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from './Loader.svelte';
   import type { Account } from '@hexhold/shared';
   import { game } from '../state/game.svelte';
   import { closePanel, ui } from '../state/ui.svelte';
@@ -6,8 +7,8 @@
   import type { PanelKind } from '../state/ui.svelte';
 
   // Each panel is downloaded the first time it is opened, so the first visit carries only the map.
-  type Loader = () => Promise<{ default: Component<any> }>;
-  const VIEWS: Record<PanelKind, Loader> = {
+  type LoadView = () => Promise<{ default: Component<any> }>;
+  const VIEWS: Record<PanelKind, LoadView> = {
     profile: () => import('./panels/ProfilePanel.svelte'),
     'edit-profile': () => import('./panels/EditProfilePanel.svelte'),
     people: () => import('./panels/PeoplePanel.svelte'),
@@ -65,7 +66,7 @@
         {#key `${ui.panel.kind}:${ui.panel.gameId ?? ''}:${game.self?.id ?? ''}`}
           {@const { kind, gameId } = ui.panel}
           {#await VIEWS[kind]()}
-            <p class="muted" role="status">Opening</p>
+            <Loader label="Unrolling the map" />
           {:then view}
             <view.default
               {...kind === 'profile' ? { gameId: gameId ?? game.self?.gameId ?? '' } : {}}

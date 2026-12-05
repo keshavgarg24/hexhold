@@ -34,6 +34,7 @@
   import Welcome from './lib/ui/Welcome.svelte';
   import Companions from './lib/ui/Companions.svelte';
   import AppBanner from './lib/ui/AppBanner.svelte';
+  import CommandPalette from './lib/ui/CommandPalette.svelte';
 
   let map = $state<ReturnType<typeof WorldMap>>();
   let account = $state<Account | null>(null);
@@ -163,6 +164,7 @@
 
   <Companions />
   <AppBanner />
+  <CommandPalette />
 
   <Eggs bind:parchment taps={crestTaps} />
 </main>

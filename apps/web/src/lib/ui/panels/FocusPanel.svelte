@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import {
     CHECK_MIN_MINUTES,
     FLAG_NAMES,
@@ -266,7 +267,7 @@
     </ul>
   {/if}
 {:else if !focusState.error}
-  <p class="muted">Loading your focus history…</p>
+  <Loader label="Counting your focus" />
 {/if}
 {/if}
 

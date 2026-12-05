@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import {
     LOOKING_FOR,
     PLAY_STYLES,
@@ -72,7 +73,7 @@
   <p class="problem" role="alert">{error}</p>
   <button class="piece" onclick={load}>Try again</button>
 {:else if !player}
-  <p class="muted">Loading…</p>
+  <Loader label="Finding that explorer" />
 {:else}
   {@const p = player.profile}
   <div class="hero" style:--cloth={player.color}>

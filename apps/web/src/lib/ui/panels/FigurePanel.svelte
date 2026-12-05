@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import {
     AVATAR_COMBINATIONS, AVATAR_PARTS, type Avatar as Look, type AvatarPart, BUILT_IN_EMOTES, COATS, EYES, type Emote,
     MAX_CUSTOM_EMOTES, MOTIONS, MOUTHS, PROPS, SKIES, randomAvatar,
@@ -66,7 +67,7 @@
 {#if error}<p class="problem" role="alert">{error}</p>{/if}
 
 {#if !look}
-  <p class="muted">Loading…</p>
+  <Loader label="Dressing your figure" />
 {:else if tab === 'figure'}
   <div class="preview">
     <Avatar avatar={look} size={150} />

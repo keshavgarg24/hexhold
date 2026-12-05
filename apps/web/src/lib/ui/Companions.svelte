@@ -3,6 +3,7 @@
   import { MUSIC_NAMES, PUBLIC_ROOM_ID, type RoomMusicState, parseMusic } from '@hexhold/shared';
   import { untrack } from 'svelte';
   import Pip from '../brand/Pip.svelte';
+  import { AMBIENT, type AmbientKind, playAmbient, setAmbientLevel, stopAmbient } from '../state/ambient';
   import { api } from '../state/api';
   import { companions } from '../state/companions.svelte';
   import { game } from '../state/game.svelte';
@@ -59,9 +60,33 @@
   const mine = $derived(own ? parseMusic(own) : null);
   const theirs = $derived(shared?.music ? parseMusic(shared.music.url) : null);
   const playing = $derived(mine ?? (listening ? theirs : null));
+  let ambient = $state<AmbientKind | null>(null);
+  let level = $state(0.4);
+  function sound(kind: AmbientKind) {
+    ambient = ambient === kind ? null : kind;
+    if (ambient) playAmbient(ambient, level);
+    else stopAmbient();
+  }
   $effect(() => {
-    companions.playing = !!playing;
+    companions.playing = !!playing || !!ambient;
   });
+
+  /** Everything stops when this moment arrives. */
+  let sleepAt = $state(0);
+  function stopAll() {
+    stopAmbient();
+    ambient = null;
+    listening = false;
+    own = '';
+    stored.set(MINE, null);
+    sleepAt = 0;
+  }
+  $effect(() => {
+    if (!sleepAt) return;
+    const timer = setTimeout(stopAll, Math.max(0, sleepAt - Date.now()));
+    return () => clearTimeout(timer);
+  });
+  const minutesLeft = $derived(sleepAt ? Math.max(1, Math.ceil((sleepAt - game.now) / 60_000)) : 0);
 
   $effect(() => {
     const room = roomId;
@@ -138,6 +163,13 @@
   <button class="scrim" aria-label="Close" onclick={close}></button>
 {/if}
 
+{#if companions.playing && !open}
+  <div class="mini surface">
+    <button class="link" onclick={() => (companions.open = 'music')}>♪ {ambient ? AMBIENT[ambient] : playing ? MUSIC_NAMES[playing.provider] : ''}</button>
+    <button class="link" onclick={stopAll} aria-label="Stop all sound">■</button>
+  </div>
+{/if}
+
 <!-- Kept in the page while closed, so closing the card does not stop the music. -->
 <section class="card surface" class:shut={open !== 'music'} aria-label="Music" inert={open !== 'music'}>
   <header><strong>Music</strong><button class="link" onclick={close}>Close</button></header>
@@ -171,6 +203,20 @@
     {#if listening && !mine}<button class="link" onclick={() => (listening = false)}>Stop listening</button>{/if}
     {#if shared?.canChange && shared.music}<button class="link" onclick={() => change(() => api.setRoomMusic(roomId, ''))}>Stop for the room</button>{/if}
   </div>
+  <h3>Ambient sounds</h3>
+  <div class="row">
+    {#each Object.entries(AMBIENT) as [kind, label] (kind)}
+      <button class="piece" aria-pressed={ambient === kind} onclick={() => sound(kind as AmbientKind)}>{label}</button>
+    {/each}
+  </div>
+  {#if ambient}<label class="check">Volume <input type="range" min="0.05" max="1" step="0.05" bind:value={level} oninput={() => setAmbientLevel(level)} /></label>{/if}
+
+  <h3>Sleep timer{sleepAt ? `: stops in ${minutesLeft} min` : ''}</h3>
+  <div class="row">
+    {#each [15, 25, 50] as minutes (minutes)}<button class="piece" onclick={() => (sleepAt = Date.now() + minutes * 60_000)}>{minutes} min</button>{/each}
+    {#if sleepAt}<button class="link" onclick={() => (sleepAt = 0)}>Cancel</button>{/if}
+  </div>
+
   <h3>My playlists</h3>
   <div class="save">
     <input bind:value={name} maxlength="40" placeholder="Name for the link above" aria-label="Playlist name" />
@@ -234,6 +280,7 @@
   @media (max-width: 760px) {
     .card { left: 0; right: 0; bottom: 0; width: auto; border-radius: 20px 20px 0 0; max-height: 86dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   }
+  .mini { position: fixed; z-index: 14; left: 50%; translate: -50% 0; top: calc(var(--banner, 0px) + 6px); display: flex; gap: 10px; align-items: center; border-radius: 99px; padding: 4px 14px; font-size: 0.78rem; white-space: nowrap; }
   header { display: flex; justify-content: space-between; align-items: center; }
   .who { display: flex; align-items: center; gap: 8px; }
   iframe { width: 100%; border: 0; border-radius: 12px; }

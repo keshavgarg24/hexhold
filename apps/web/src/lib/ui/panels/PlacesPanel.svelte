@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import { type Castle, PUBLIC_ROOM_ID } from '@hexhold/shared';
   import { api } from '../../state/api';
   import { game } from '../../state/game.svelte';
@@ -31,7 +32,7 @@
         <button class="piece gold" onclick={() => visit(castle)}>Show on map</button>
       </li>
     {:else}
-      <li class="muted">{castles ? 'No castle yet. Found one on the map.' : 'Looking'}</li>
+      <li class="muted">{#if castles}No castle yet. Found one on the map.{:else}<Loader label="Finding your castles" />{/if}</li>
     {/each}
   </ul>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import type { Conversation } from '@hexhold/shared';
   import { api } from '../../state/api';
   import { ago } from '../../state/format';
@@ -35,7 +36,7 @@
       </button>
     </li>
   {:else}
-    <li class="muted">{list ? 'No messages yet. Open a player’s profile to start one.' : 'Loading…'}</li>
+    <li class="muted">{#if list}No messages yet. Open a player’s profile to start one.{:else}<Loader label="Fetching letters" />{/if}</li>
   {/each}
 </ul>
 <button class="piece" onclick={() => openPanel('people')}>Find someone to message</button>

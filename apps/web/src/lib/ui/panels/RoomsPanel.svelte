@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from '../Loader.svelte';
   import {
     DIRECTORY_SORTS,
     type DirectorySort,
@@ -228,7 +229,7 @@
         {#if room.isOwner && here === room.id}<PaintTools {room} />{/if}
       </li>
     {:else}
-      <li class="muted">{mine ? 'No rooms yet. Browse the public ones, or create your own.' : 'Loading'}</li>
+      <li class="muted">{#if mine}No rooms yet. Browse the public ones, or create your own.{:else}<Loader label="Finding your rooms" />{/if}</li>
     {/each}
   </ul>
 {:else if view === 'browse'}
@@ -241,7 +242,7 @@
       {#each suggested ?? [] as room (room.id)}
         <li>{@render card(room)}{@render entry(room)}</li>
       {:else}
-        <li class="muted">{suggested ? 'No room for that yet. Create the first one.' : 'Looking'}</li>
+        <li class="muted">{#if suggested}No room for that yet. Create the first one.{:else}<Loader label="Pip is looking" />{/if}</li>
       {/each}
     </ul>
   {/if}
@@ -264,7 +265,7 @@
         {@render entry(room)}
       </li>
     {:else}
-      <li class="muted">{directory ? (search.q || search.purpose ? 'No public room matches. Try another word, or create it.' : 'No public rooms yet. Yours could be the first.') : 'Searching'}</li>
+      <li class="muted">{#if directory}{search.q || search.purpose ? 'No public room matches. Try another word, or create it.' : 'No public rooms yet. Yours could be the first.'}{:else}<Loader label="Searching rooms" />{/if}</li>
     {/each}
   </ul>
   {#if directory?.more}<button class="piece" onclick={() => page++}>Show more</button>{/if}

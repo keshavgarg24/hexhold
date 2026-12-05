@@ -246,6 +246,30 @@ export const PEOPLE: Chapter[] = [
     summary: 'Fixes for common problems, and what the words mean.',
     topics: [
       {
+        id: 'creator',
+        title: 'Who made holdyour.space',
+        also: 'creator keshav garg founder developer made built owner about contact portfolio',
+        body: p(
+          'holdyour.space was created by <b>Keshav Garg</b>, a software developer in New Delhi who builds audio and music technology at Beat22. See <a href="https://keshavgarg.com" target="_blank" rel="noopener">keshavgarg.com</a> or <a href="https://github.com/keshavgarg24" target="_blank" rel="noopener">github.com/keshavgarg24</a>.',
+        ),
+      },
+      {
+        id: 'techniques',
+        title: 'Getting more out of a focus session',
+        also: 'tips pomodoro deep work procrastination motivation productivity study technique concentrate distraction',
+        body: p(
+          'Name one result you can finish, not a subject. <b>Pomodoro</b> is 25 minutes of work and a short break; use it to get started. Use 50 or 90 minutes for hard problems that take time to load into your head. Put the phone face down, keep a note for stray thoughts, and end by writing the very next step so tomorrow starts easily. A short session every day beats a long one once a week, which is what the streak rewards.',
+        ),
+      },
+      {
+        id: 'ambient',
+        title: 'Ambient sounds and quick jump',
+        also: 'rain noise white brown sound command palette shortcut keyboard ctrl k search jump',
+        body: p(
+          'The music drawer has <b>Ambient sounds</b> (rain, ocean, deep noise) made on your own device, so they use no data, and a sleep timer. On a computer press <b>Ctrl K</b> (or <b>Cmd K</b>) to jump to any screen, room or action.',
+        ),
+      },
+      {
         id: 'faq',
         title: 'Common questions',
         also: 'problem not working error blank map notification location offline reconnecting',

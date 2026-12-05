@@ -20,9 +20,18 @@
     <link rel="icon" href="/crest.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>holdyour.space: focus timer and study rooms on a real world map</title>
+    <style>
+      #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#06182a;color:#f8f1dc;font:800 28px system-ui,sans-serif}
+      #boot i{color:#f5b841;font-style:normal}
+      #boot path{fill:#f5b841;opacity:.18;animation:boot 1.2s ease-in-out infinite}
+      #boot path:nth-child(2){animation-delay:.2s}
+      #boot path:nth-child(3){animation-delay:.4s}
+      @keyframes boot{30%{opacity:1}70%{opacity:.18}}
+    </style>
+    <noscript><style>#boot{display:none}</style></noscript>
   </head>
   <body>
-    <div id="app"><main style="max-width:720px;margin:0 auto;padding:32px 20px;overflow:auto;height:100%"><h1>holdyour.space: a focus timer where your work claims the Earth</h1><p>A free focus timer and study-with-friends app where finished work claims hexagons on a real map of the Earth. Study rooms, coding sprints, streaks, tasks and shared music.</p><h2>Focus timer with a reason to return</h2><p>Pomodoro, deep work and custom sessions, tasks, daily and weekly goals, streaks and insights.</p><h2>Study and work with others</h2><p>Public, by-request and hidden rooms, group sprints, chat, focus buddies and room music from Spotify, YouTube, Apple Music or SoundCloud.</p><h2>Claim the real Earth</h2><p>Finished focus earns supplies that claim hexagons. Found a castle, keep it supplied and make allies.</p><p><a href="/guide">Read the guide</a> · <a href="https://github.com/keshavgarg24/hexhold/releases/latest">Android app</a></p></main></div>
+    <div id="app"><div id="boot" aria-hidden="true"><svg width="72" height="69" viewBox="0 0 48 46"><path d="M13 2l11 6v11l-11 6L2 19V8z"/><path d="M35 2l11 6v11l-11 6-11-6V8z"/><path d="M24 21l11 6v11l-11 6-11-6V27z"/></svg><b>holdyour<i>.</i></b></div><main style="max-width:720px;margin:0 auto;padding:32px 20px;overflow:auto;height:100%"><h1>holdyour.space: a focus timer where your work claims the Earth</h1><p>A free focus timer and study-with-friends app where finished work claims hexagons on a real map of the Earth. Study rooms, coding sprints, streaks, tasks and shared music.</p><h2>Focus timer with a reason to return</h2><p>Pomodoro, deep work and custom sessions, tasks, daily and weekly goals, streaks and insights.</p><h2>Study and work with others</h2><p>Public, by-request and hidden rooms, group sprints, chat, focus buddies and room music from Spotify, YouTube, Apple Music or SoundCloud.</p><h2>Claim the real Earth</h2><p>Finished focus earns supplies that claim hexagons. Found a castle, keep it supplied and make allies.</p><p><a href="/guide">Read the guide</a> · <a href="https://github.com/keshavgarg24/hexhold/releases/latest">Android app</a></p></main></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
