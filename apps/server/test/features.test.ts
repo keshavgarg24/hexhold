@@ -372,3 +372,24 @@ test('addresses, bot checks, spreadsheets and the content policy are handled saf
   );
   assert.throws(() => loadConfig({ TURNSTILE_SITE_KEY: 'only-one' }), /together/);
 });
+
+test('a cached conversation shows changes at once and still hides blocked people', async () => {
+  const ada = await person('Cache');
+  const ben = await person('Reader');
+  const read = async (who: Account) =>
+    (
+      await api<{ messages: { id: number; body: string }[] }>(
+        'GET',
+        '/chat/messages?channel=lounge:study',
+        who,
+      )
+    ).body.messages;
+  const sent = await post(ada, 'lounge:study', 'first words');
+  assert.ok((await read(ben)).some((m) => m.id === sent.body.id));
+  await api('PATCH', `/chat/messages/${sent.body.id}`, ada, { body: 'second thoughts' });
+  assert.equal((await read(ben)).find((m) => m.id === sent.body.id)?.body, 'second thoughts');
+  const gameId = (await api<{ gameId: string }>('GET', '/me', ada)).body.gameId;
+  assert.ok((await api('PUT', `/blocks/${gameId}`, ben)).status < 300);
+  assert.ok(!(await read(ben)).some((m) => m.id === sent.body.id));
+  assert.ok((await read(ada)).some((m) => m.id === sent.body.id));
+});

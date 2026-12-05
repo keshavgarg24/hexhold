@@ -58,6 +58,7 @@ import type { Buddies } from '../focus/buddies';
 import type { Focus } from '../focus/focus';
 import type { Sprints } from '../focus/sprints';
 import type { Assistant } from '../guide/assistant';
+import { asksAboutNow } from '../guide/live';
 import type { LoadGuard } from '../ops/guard';
 import { Push as PushService } from '../push/push';
 import type { Push } from '../push/push';
@@ -76,6 +77,7 @@ export interface ApiServices {
   push: Push;
   extras: RoomExtras;
   assistant: Assistant;
+  live: (viewer: string | null, utcOffset: number) => Promise<string>;
   db: Db;
   connections: () => number;
   accounts: Accounts;
@@ -125,6 +127,7 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     connections,
     extras,
     assistant,
+    live,
     db,
   } = services;
   const publicChanged = (id: string) => rooms.updateIdentity(id, {});
@@ -556,9 +559,13 @@ export async function registerApi(app: FastifyInstance, services: ApiServices) {
     return { on };
   });
 
-  app.post('/guide/ask', limit(15, '1 minute'), (request) => {
+  app.post('/guide/ask', limit(15, '1 minute'), async (request) => {
     const { question, history } = parse(askBody, request.body);
-    return assistant.ask(question, history);
+    // Only questions that ask about the present carry live data. A stale sign-in is simply ignored.
+    const facts = asksAboutNow(question)
+      ? await live(await viewer(request).catch(() => null), offsetOf(request))
+      : '';
+    return assistant.ask(question, history, facts);
   });
 
   app.post('/rooms', limit(6, '10 minutes'), async (request, reply) => {

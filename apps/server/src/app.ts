@@ -19,6 +19,7 @@ import { Focus } from './focus/focus';
 import { Sprints } from './focus/sprints';
 import { NetworkPool } from './game/networkPool';
 import { Assistant } from './guide/assistant';
+import { liveFacts } from './guide/live';
 import { registerApi } from './http/api';
 import { HttpError } from './http/errors';
 import { registerOps } from './http/ops';
@@ -142,6 +143,7 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
   gateway.shared = { accounts, social, focus, chat, pool };
   const support = new Support(db, config.JWT_SECRET);
   const lifecycle = new Lifecycle(db, rooms, accounts, admin, focus, social, chat);
+  const live = liveFacts(rooms, focus, extras, () => rooms.peek(PUBLIC_ROOM_ID)?.world.season.endsAt ?? null);
   await social.load();
   await focus.load();
   await rooms.open();
@@ -354,6 +356,7 @@ export async function startApp(config: Config, db: Db, paths: AppPaths, earth: D
         push,
         extras,
         assistant,
+        live,
         db,
         connections: () => liveConnections,
       }),

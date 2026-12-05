@@ -19,6 +19,7 @@ import {
 } from '@hexhold/shared';
 import type { Db } from '../db/db';
 import { HttpError } from '../http/errors';
+import { log } from '../log';
 import { TokenBucket } from '../realtime/rateLimit';
 import type { Rooms } from '../rooms/rooms';
 import type { Social } from '../social/social';
@@ -30,6 +31,17 @@ const NEW_ACCOUNT_MS = 24 * 3_600_000;
 const REPEAT_WINDOW_MS = 30_000;
 const MESSAGES_KEPT_PER_LOUNGE = 2000;
 const SENDERS_REMEMBERED = 20_000;
+/** How long a page of messages is reused. Any change to the channel drops it at once. */
+const PAGE_TTL_MS = 20_000;
+const PAGES_KEPT = 500;
+
+/** The newest messages of one channel, shared by everyone who opens it. */
+interface Latest {
+  rows: Row[];
+  messages: ChatMessage[];
+  pins: ChatMessage[];
+  authors: Map<number, string>;
+}
 
 type Row = Record<string, any>;
 
@@ -49,6 +61,9 @@ export class Chat {
   /** A burst of eight messages, then one every second and a half, wherever they are sent. */
   private readonly buckets = new Map<string, TokenBucket>();
   private readonly lastSent = new Map<string, { at: number; body: string }>();
+
+  /** Keyed by channel and by whether the reader moderates it, since moderators see hidden words. */
+  private readonly latest = new Map<string, { until: number; page: Promise<Latest> }>();
 
   constructor(
     private readonly db: Db,
@@ -110,33 +125,62 @@ export class Chat {
 
   async page(accountId: string, channel: string, before: number | null): Promise<ChatPage> {
     const access = await this.access(accountId, channel);
+    const found = before
+      ? await this.load(channel, before, access.canModerate)
+      : await this.newest(channel, access.canModerate);
+    // What one person has blocked is filtered per reader, so the shared copy stays the same for all.
+    const visible = (m: ChatMessage) => {
+      const author = found.authors.get(m.id);
+      return !author || author === accountId || !this.social.separated(accountId, author);
+    };
+    return {
+      channel,
+      messages: found.messages.filter(visible),
+      pins: found.pins.filter(visible),
+      more: found.rows.length > CHAT_PAGE,
+      canModerate: access.canModerate,
+      refusal: access.refusal,
+      slowSeconds: access.slowSeconds,
+    };
+  }
+
+  /** Many people opening a busy channel at once cost the database one read between them. */
+  private newest(channel: string, moderating: boolean): Promise<Latest> {
+    const key = `${channel}|${moderating}`;
+    const held = this.latest.get(key);
+    if (held && held.until > this.now()) return held.page;
+    const page = this.load(channel, null, moderating);
+    if (this.latest.size >= PAGES_KEPT) this.latest.clear();
+    this.latest.set(key, { until: this.now() + PAGE_TTL_MS, page });
+    page.catch(() => this.latest.delete(key));
+    return page;
+  }
+
+  private async load(channel: string, before: number | null, moderating: boolean): Promise<Latest> {
     const rows = await this.select(
       'm.channel = $1 AND ($2::bigint IS NULL OR m.id < $2)',
       [channel, before],
       `ORDER BY m.id DESC LIMIT ${CHAT_PAGE + 1}`,
     );
-    const more = rows.length > CHAT_PAGE;
-    const messages = await this.build(rows.slice(0, CHAT_PAGE).reverse(), access.canModerate);
-    const pins = before
+    const pinned = before
       ? []
-      : await this.build(
-          await this.select(
-            'm.channel = $1 AND m.pinned_at IS NOT NULL AND NOT m.removed',
-            [channel],
-            'ORDER BY m.pinned_at DESC LIMIT 5',
-          ),
-          access.canModerate,
+      : await this.select(
+          'm.channel = $1 AND m.pinned_at IS NOT NULL AND NOT m.removed',
+          [channel],
+          'ORDER BY m.pinned_at DESC LIMIT 5',
         );
-    const visible = (m: ChatMessage) => !this.blockedBy(accountId, m);
     return {
-      channel,
-      messages: messages.filter(visible),
-      pins: pins.filter(visible),
-      more,
-      canModerate: access.canModerate,
-      refusal: access.refusal,
-      slowSeconds: access.slowSeconds,
+      rows,
+      messages: await this.build(rows.slice(0, CHAT_PAGE).reverse(), moderating),
+      pins: await this.build(pinned, moderating),
+      authors: new Map([...rows, ...pinned].map((r) => [Number(r.id), r.author_id as string])),
     };
+  }
+
+  /** Called after anything that changes what a channel shows. */
+  private stale(channel: string) {
+    this.latest.delete(`${channel}|true`);
+    this.latest.delete(`${channel}|false`);
   }
 
   /** The channels worth listing for someone, with how much they have not read. */
@@ -205,12 +249,16 @@ export class Chat {
       [channel, accountId, body, replyTo, at],
     );
     const id = Number(row?.id);
+    this.stale(channel);
     this.remember(accountId, channel, body, at);
     await this.markRead(accountId, channel, id);
-    if (access.ref.kind === 'lounge' && id % 200 === 0) await this.trim(channel);
     const message = await this.one(id, true);
     this.bus.publish(channel, { type: 'chat.message', message }, accountId);
-    await this.notifyMentions(accountId, access.ref, message);
+    // The sender does not wait for housekeeping or for other people's notifications.
+    const later = (work: Promise<unknown>) =>
+      void work.catch((error) => log.warn('chat follow-up failed', { error: (error as Error).message }));
+    if (access.ref.kind === 'lounge' && id % 200 === 0) later(this.trim(channel));
+    later(this.notifyMentions(accountId, access.ref, message));
     return message;
   }
 
@@ -347,6 +395,7 @@ export class Chat {
       'INSERT INTO chat_reports VALUES ($1, $2, $3, $4) ON CONFLICT (message_id, reporter_id) DO NOTHING',
       [id, accountId, reason, this.now()],
     );
+    this.stale(row.channel);
     const [count] = await this.db.query<{ n: string }>(
       'SELECT count(*) AS n FROM chat_reports WHERE message_id = $1',
       [id],
@@ -386,11 +435,6 @@ export class Chat {
         data: { kind: 'mention' },
       });
     }
-  }
-
-  private blockedBy(viewerId: string, message: ChatMessage) {
-    const authorId = this.authors.get(message.id);
-    return !!authorId && authorId !== viewerId && this.social.separated(viewerId, authorId);
   }
 
   /** Who wrote each message recently built, so blocked people can be filtered out of a page. */
@@ -478,6 +522,7 @@ export class Chat {
 
   private async changed(id: number): Promise<ChatMessage> {
     const message = await this.one(id);
+    this.stale(message.channel);
     this.bus.publish(message.channel, { type: 'chat.update', message }, this.authors.get(id) ?? null);
     return message;
   }
@@ -498,6 +543,7 @@ export class Chat {
 
   /** Forgets what a deleted room said. */
   async forgetRoom(roomId: string) {
+    this.latest.clear();
     await this.db.query(
       "DELETE FROM chat_messages WHERE channel = $1 OR channel LIKE 'team:' || $2 || ':%'",
       [roomChannel(roomId), roomId],
