@@ -82,24 +82,41 @@ export async function enablePush(): Promise<'on' | 'denied' | 'unavailable'> {
   return 'on';
 }
 
+const ASK_AFTER_MS = 40_000;
+const ASK_AGAIN_MS = 3 * 86_400_000;
+const ASKED = 'hexhold.push.asked';
+
 /**
- * On signing in: asks once, then keeps the server's copy of this phone's token current, since Firebase
- * may replace it. Does nothing for someone who switched notifications off.
+ * Keeps the server's copy of this phone's token current. Someone who has not allowed notifications is
+ * shown why they help after using the app for a moment, and again no sooner than three days later.
  */
-export function usePushRegistration(signedIn: boolean) {
+export function usePushRegistration(signedIn: boolean, offer: () => void) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the offer is the same sheet every time
   useEffect(() => {
     if (!signedIn || !pushAvailable()) return;
-    void storage
-      .get(OFF)
-      .then((off) => (off ? null : enablePush()))
-      .catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void (async () => {
+      if (await storage.get(OFF)) return;
+      if ((await Notifications.getPermissionsAsync()).granted) {
+        await enablePush();
+        return;
+      }
+      if (Date.now() - Number((await storage.get(ASKED)) ?? 0) < ASK_AGAIN_MS) return;
+      timer = setTimeout(() => {
+        void storage.set(ASKED, String(Date.now()));
+        offer();
+      }, ASK_AFTER_MS);
+    })().catch(() => {});
     const sub = Notifications.addPushTokenListener(({ data }) => {
       void api
         .registerDevice(String(data), 'android')
         .then(() => storage.set(KEY, String(data)))
         .catch(() => {});
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [signedIn]);
 }
 

@@ -6,12 +6,15 @@ interface MapTarget {
   lng: number;
   zoom: number;
   at: number;
+  /** The hexagon to point out when the map arrives, such as a castle. */
+  cell: string | null;
 }
 
 export const useMapTarget = create<{
   target: MapTarget | null;
-  flyTo: (lat: number, lng: number, zoom?: number) => void;
+  flyTo: (lat: number, lng: number, zoom?: number, cell?: string) => void;
 }>((set) => ({
   target: null,
-  flyTo: (lat, lng, zoom = 11) => set({ target: { lat, lng, zoom, at: Date.now() } }),
+  flyTo: (lat, lng, zoom, cell) =>
+    set({ target: { lat, lng, zoom: zoom ?? 11, at: Date.now(), cell: cell ?? null } }),
 }));

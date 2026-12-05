@@ -3,7 +3,7 @@
     "name": "space",
     "slug": "holdyour",
     "scheme": "holdyour",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#10283b",
@@ -27,7 +27,7 @@
         "backgroundColor": "#10283b"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 2,
+      "versionCode": 3,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {

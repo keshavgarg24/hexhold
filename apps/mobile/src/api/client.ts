@@ -202,9 +202,10 @@ export const api = {
     request<RoomMusicState>('PUT', `/rooms/${id(roomId)}/music/access`, { everyone }),
   nudges: () => request<{ on: boolean }>('GET', '/me/nudges'),
   setNudges: (on: boolean) => request<{ on: boolean }>('PUT', '/me/nudges', { on }),
-  ask: (question: string) =>
+  ask: (question: string, history: { mine: boolean; text: string }[] = []) =>
     request<{ answer: string; sources: { id: string; title: string }[] }>('POST', '/guide/ask', {
       question,
+      history,
     }),
   exportMyData: () => request<unknown>('GET', '/me/export'),
   eraseMe: (recoveryKey: string) => request<void>('DELETE', '/me', { recoveryKey }),

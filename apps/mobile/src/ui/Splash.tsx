@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -10,9 +10,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { rememberedStreak, streakScene } from '../lib/streak';
 import { colors } from '../theme';
 import { Loader } from './Loader';
 import { Logo } from './Logo';
+import { Pip } from './Pip';
 import { T } from './text';
 
 /**
@@ -20,6 +22,10 @@ import { T } from './text';
  * It starts exactly where the system splash ends (the crest, centred) so there is no jump.
  */
 export function Splash() {
+  const [scene, setScene] = useState<ReturnType<typeof streakScene> | null>(null);
+  useEffect(() => {
+    void rememberedStreak().then((s) => setScene(streakScene(s.streak, s.doneToday, new Date())));
+  }, []);
   const reduced = useReducedMotion();
   const lift = useSharedValue(0);
   const words = useSharedValue(0);
@@ -45,18 +51,22 @@ export function Splash() {
       exiting={FadeOut.duration(260)}
       style={{
         flex: 1,
-        backgroundColor: colors.deep,
+        backgroundColor: scene?.background ?? colors.deep,
         alignItems: 'center',
         justifyContent: 'center',
         gap: 20,
       }}
     >
       <Animated.View style={mark}>
-        <Logo size={112} />
+        {scene ? <Pip mood={scene.mood} size={128} /> : <Logo size={112} />}
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center', gap: 4 }, text]}>
-        <T v="display">holdyour.</T>
-        <T v="small">Focus together. Hold the map.</T>
+        <T v="display" style={{ color: scene?.ink ?? colors.bone }}>
+          {scene?.title ?? 'holdyour.'}
+        </T>
+        <T v="small" style={{ color: scene?.ink ?? colors.mist, textAlign: 'center', paddingHorizontal: 32 }}>
+          {scene?.line ?? 'Focus together. Hold the map.'}
+        </T>
       </Animated.View>
       <View style={{ position: 'absolute', bottom: 72 }}>
         <Loader size={34} />

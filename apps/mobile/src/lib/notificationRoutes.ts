@@ -12,6 +12,12 @@ export const routeFor = (data: unknown): string | null => {
     case 'approved':
     case 'sprint':
       return toRoom;
+    case 'follow':
+      return '/(tabs)/me';
+    case 'buddy':
+      return '/buddies';
+    case 'plan':
+    case 'lastcall':
     case 'streak':
     case 'comeback':
     case 'first':

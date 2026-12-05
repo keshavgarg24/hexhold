@@ -5,6 +5,7 @@ import {
   GeoJSONSource,
   Layer,
   Map as MapLibreMap,
+  UserLocation,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +40,10 @@ import type { SheetProps } from '../../src/ui';
 import { CellCard } from '../../src/ui/CellCard';
 import { useTourTarget } from '../../src/ui/useTourTarget';
 
+const CASTLE_ZOOM = HOME_ZOOM + 1;
+/** Free street map of the world from OpenStreetMap data, sharp at every zoom. */
+const STREETS = 'https://tiles.openfreemap.org/styles/liberty';
+
 function CastlesSheet({ close }: SheetProps) {
   const castles = useQuery({ queryKey: ['castles'], queryFn: api.castles });
   if (castles.isPending) return <T v="small">Looking for your castles…</T>;
@@ -54,7 +59,7 @@ function CastlesSheet({ close }: SheetProps) {
           detail={`${castle.lands} hexagons held`}
           onPress={() => {
             const [lng, lat] = lngLatOf(castle.cell);
-            useMapTarget.getState().flyTo(lat, lng, HOME_ZOOM);
+            useMapTarget.getState().flyTo(lat, lng, CASTLE_ZOOM, castle.cell);
             close();
           }}
         />
@@ -77,8 +82,12 @@ export default function MapTab() {
   const [zoom, setZoom] = useState(1.6);
   const [selected, setSelected] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const mapStyle = useMemo(() => worldStyle as never, []);
+  // Without a signal the saved relief map is used instead.
+  const [offline, setOffline] = useState(false);
+  const mapStyle = (offline ? worldStyle : STREETS) as never;
   const lastChunks = useRef('');
+  // A flight asked for before the map has loaded is repeated once it has.
+  const [ready, setReady] = useState(false);
   const [area, setArea] = useState<{
     bounds: [number, number, number, number];
     lat: number;
@@ -95,16 +104,17 @@ export default function MapTab() {
     if (!capital || wentHome.current || target) return;
     wentHome.current = true;
     const [lng, lat] = lngLatOf(capital);
-    useMapTarget.getState().flyTo(lat, lng, HOME_ZOOM);
+    useMapTarget.getState().flyTo(lat, lng, CASTLE_ZOOM, capital);
   }, [capital, target]);
 
   useEffect(() => {
     void raiseCache();
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: repeated when the map becomes ready
   useEffect(() => {
-    if (target)
-      camera.current?.flyTo({ center: [target.lng, target.lat], zoom: target.zoom, duration: 1400 });
-  }, [target]);
+    if (target) camera.current?.flyTo({ center: [target.lng, target.lat], zoom: target.zoom, duration: 900 });
+  }, [target, ready]);
+  const marked = useMemo(() => outline(target?.cell ?? null), [target?.cell]);
 
   // `revision` changes whenever the world does, which is what redraws the territory.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the maps are read, and revision says when
@@ -168,7 +178,7 @@ export default function MapTab() {
         toast('Allow location in your phone’s settings to find yourself. It never leaves your phone.', 'bad');
         return;
       }
-      const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       useMapTarget.getState().flyTo(here.coords.latitude, here.coords.longitude, HOME_ZOOM);
     } catch {
       toast('Could not find your position. Try again outside, or search for a place.', 'bad');
@@ -186,15 +196,18 @@ export default function MapTab() {
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         attribution={false}
+        onDidFinishLoadingMap={() => setReady(true)}
+        onDidFailLoadingMap={() => setOffline(true)}
         onRegionDidChange={moved}
         onPress={pressed as never}
       >
         <Camera ref={camera} initialViewState={{ center: [18, 22], zoom: 1.6 }} minZoom={0.6} maxZoom={16} />
+        <UserLocation />
         <GeoJSONSource id="board" data={board as never}>
           <Layer
             id="board-lines"
             type="line"
-            paint={{ 'line-color': '#f8f1dc', 'line-width': 1, 'line-opacity': 0.32 }}
+            paint={{ 'line-color': '#12324a', 'line-width': 1.4, 'line-opacity': 0.55 }}
           />
         </GeoJSONSource>
         <GeoJSONSource id="realms" data={shapes.realms as never}>
@@ -236,7 +249,11 @@ export default function MapTab() {
           />
         </GeoJSONSource>
         <GeoJSONSource id="selection" data={selection as never}>
-          <Layer id="selection-line" type="line" paint={{ 'line-color': '#f8f1dc', 'line-width': 3 }} />
+          <Layer id="selection-line" type="line" paint={{ 'line-color': '#10283b', 'line-width': 4 }} />
+        </GeoJSONSource>
+        <GeoJSONSource id="marked" data={marked as never}>
+          <Layer id="marked-fill" type="fill" paint={{ 'fill-color': colors.gold, 'fill-opacity': 0.5 }} />
+          <Layer id="marked-line" type="line" paint={{ 'line-color': '#7a4a00', 'line-width': 4 }} />
         </GeoJSONSource>
         <GeoJSONSource id="suggestions" data={suggestions as never}>
           <Layer
@@ -388,7 +405,7 @@ export default function MapTab() {
         </View>
       ) : null}
       <T v="small" style={[styles.credit, { bottom: tabClearance - space.lg }]}>
-        Land cover Copernicus, names GeoNames (CC BY 4.0), Natural Earth, Mapzen
+        © OpenStreetMap contributors, OpenFreeMap
       </T>
     </View>
   );

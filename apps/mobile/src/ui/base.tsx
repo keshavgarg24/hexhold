@@ -472,8 +472,10 @@ export function ListRow({
   icon,
   lead,
   onPress,
+  onLongPress,
   danger,
 }: {
+  onLongPress?: () => void;
   title: string;
   detail?: string;
   badge?: string | number;
@@ -486,6 +488,7 @@ export function ListRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={detail ? `${title}. ${detail}` : title}
+      onLongPress={onLongPress}
       onPress={() => {
         tap();
         onPress?.();

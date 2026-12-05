@@ -56,3 +56,28 @@ export function streakScene(streak: number, doneToday: boolean, now: Date): Scen
     line: `Day ${streak + 1} is one focus session away.`,
   };
 }
+
+const KEY = 'hexhold.streak';
+
+/** Kept so the next launch can open on a screen that matches. */
+export function rememberStreak(streak: number, doneToday: boolean) {
+  const day = new Date().toDateString();
+  void import('./storage').then(({ storage }) =>
+    storage.set(KEY, JSON.stringify({ streak, doneToday, day })).catch(() => {}),
+  );
+}
+
+export async function rememberedStreak(): Promise<{ streak: number; doneToday: boolean }> {
+  try {
+    const { storage } = await import('./storage');
+    const saved = JSON.parse((await storage.get(KEY)) ?? 'null') as {
+      streak: number;
+      doneToday: boolean;
+      day: string;
+    } | null;
+    if (!saved) return { streak: 0, doneToday: false };
+    return { streak: saved.streak, doneToday: saved.doneToday && saved.day === new Date().toDateString() };
+  } catch {
+    return { streak: 0, doneToday: false };
+  }
+}

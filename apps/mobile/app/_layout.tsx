@@ -23,6 +23,7 @@ import { queries } from '../src/state/cache';
 import { useSession } from '../src/state/session';
 import { colors } from '../src/theme';
 import { Notice, Screen, SheetHost, T, ToastHost } from '../src/ui';
+import { offerPush } from '../src/ui/PushOffer';
 import { Splash } from '../src/ui/Splash';
 import { TourHost } from '../src/ui/Tour';
 
@@ -34,7 +35,7 @@ function Gate() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, refetchInterval: 60_000 });
   const signedIn = status === 'in';
   useNotificationTaps((path) => router.push(path as never), signedIn);
-  usePushRegistration(signedIn);
+  usePushRegistration(signedIn, offerPush);
   // A room link opened before signing in is followed once there is an account.
   useEffect(() => {
     if (!signedIn) return;
@@ -118,7 +119,7 @@ export default function Root() {
   useEffect(() => {
     void useSession.getState().start();
     // Held just long enough not to flash.
-    const timer = setTimeout(() => setHeld(false), 250);
+    const timer = setTimeout(() => setHeld(false), 700);
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {

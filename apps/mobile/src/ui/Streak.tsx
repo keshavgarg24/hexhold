@@ -10,13 +10,16 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { streakScene } from '../lib/streak';
+import { rememberStreak, streakScene } from '../lib/streak';
 import { radius, space } from '../theme';
 import { Pip } from './Pip';
 import { T } from './text';
 
 export function StreakCard({ streak, doneToday }: { streak: number; doneToday: boolean }) {
   const scene = streakScene(streak, doneToday, new Date());
+  useEffect(() => {
+    rememberStreak(streak, doneToday);
+  }, [streak, doneToday]);
   const reduced = useReducedMotion();
   const breathe = useSharedValue(1);
   useEffect(() => {

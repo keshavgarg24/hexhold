@@ -1,14 +1,15 @@
 // A room's music, played by the streaming service's own player. No audio passes through our server.
 import { MUSIC_NAMES, parseMusic } from '@hexhold/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { ApiError, api } from '../api/client';
 import { API_URL } from '../config';
+import { type Playlist, READY_PLAYLISTS, savePlaylists, savedPlaylists } from '../lib/playlists';
 import { colors, radius, space } from '../theme';
 import { toast } from './Toast';
-import { Button, Card, Field, Row, Toggle } from './base';
+import { Button, Card, Field, ListRow, Row, Toggle } from './base';
 import { T } from './text';
 
 export function MusicCard({ roomId }: { roomId: string }) {
@@ -16,6 +17,15 @@ export function MusicCard({ roomId }: { roomId: string }) {
   const key = ['music', roomId];
   const music = useQuery({ queryKey: key, queryFn: () => api.roomMusic(roomId), refetchInterval: 30_000 });
   const [link, setLink] = useState('');
+  const [saved, setSaved] = useState<Playlist[]>([]);
+  const [name, setName] = useState('');
+  useEffect(() => {
+    void savedPlaylists().then(setSaved);
+  }, []);
+  const keep = (next: Playlist[]) => {
+    setSaved(next);
+    void savePlaylists(next);
+  };
   const [own, setOwn] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const failed = (e: unknown) =>
@@ -103,6 +113,36 @@ export function MusicCard({ roomId }: { roomId: string }) {
         maxLength={300}
         error={link && !typed ? 'That link is not from a supported service.' : undefined}
       />
+      {typed ? (
+        <>
+          <Field label="Playlist name" value={name} onChangeText={setName} maxLength={40} />
+          <Button
+            label="Save to my playlists"
+            variant="secondary"
+            icon="bookmark"
+            onPress={() => {
+              keep(
+                [
+                  { name: name.trim() || `${MUSIC_NAMES[typed.provider]} mix`, url: typed.url },
+                  ...saved.filter((p) => p.url !== typed.url),
+                ].slice(0, 20),
+              );
+              setName('');
+              setLink('');
+            }}
+          />
+        </>
+      ) : null}
+      {[...saved, ...READY_PLAYLISTS].map((list) => (
+        <ListRow
+          key={list.url}
+          icon="play-circle"
+          title={list.name}
+          detail={saved.some((p) => p.url === list.url) ? 'Hold to remove' : 'Ready made'}
+          onPress={() => setOwn(list.url)}
+          onLongPress={() => keep(saved.filter((p) => p.url !== list.url))}
+        />
+      ))}
       <View style={{ gap: space.sm }}>
         <Button
           label="Play for me"

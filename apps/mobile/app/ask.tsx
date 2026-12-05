@@ -31,7 +31,13 @@ export default function Ask() {
     setQuestion('');
     setThinking(true);
     try {
-      const reply = await api.ask(asked);
+      const reply = await api.ask(
+        asked,
+        lines
+          .slice(1)
+          .slice(-6)
+          .map((l) => ({ mine: l.mine, text: l.text.slice(0, 1200) })),
+      );
       setLines((all) => [...all, { mine: false, text: reply.answer, sources: reply.sources }]);
     } catch (failure) {
       const text = failure instanceof ApiError ? failure.message : 'I could not reach the nest. Try again.';
@@ -106,7 +112,7 @@ export default function Ask() {
             onSubmitEditing={() => void send(question)}
             placeholder="Ask in your own words"
             placeholderTextColor={colors.rim}
-            maxLength={200}
+            maxLength={300}
             returnKeyType="send"
             style={{
               flex: 1,

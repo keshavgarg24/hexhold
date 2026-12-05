@@ -37,12 +37,18 @@ import { Avatar } from '../../src/ui/Avatar';
 import { useTourTarget } from '../../src/ui/useTourTarget';
 
 const LENGTHS = [15, 25, 50, 90];
+const MODES = [
+  { minutes: 15, icon: '🌱', name: 'Warm up' },
+  { minutes: 25, icon: '🍅', name: 'Pomodoro' },
+  { minutes: 50, icon: '🧠', name: 'Deep work' },
+  { minutes: 90, icon: '🏔️', name: 'Expedition' },
+] as const;
 
-function StartSheet({ close, tasks }: SheetProps & { tasks: Task[] }) {
+function StartSheet({ close, tasks, minutes = 25 }: SheetProps & { tasks: Task[]; minutes?: number }) {
   const client = useQueryClient();
   const rooms = useQuery({ queryKey: ['rooms'], queryFn: api.rooms });
   const [goal, setGoal] = useState('');
-  const [length, setLength] = useState(25);
+  const [length, setLength] = useState<number>(minutes);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [roomId, setRoomId] = useState(PUBLIC_ROOM_ID);
   const [error, setError] = useState('');
@@ -152,6 +158,20 @@ function TaskSheet({ close }: SheetProps) {
 }
 
 const styles = StyleSheet.create({
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  // The thick lower edge makes each mode a button to be pushed in.
+  mode: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    padding: space.lg,
+    gap: 2,
+    borderRadius: radius.lg,
+    backgroundColor: colors.panel,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: colors.rim,
+  },
+  modeDown: { borderBottomWidth: 2, marginTop: 3, borderColor: colors.gold },
   hero: {
     backgroundColor: colors.panel,
     borderRadius: radius.xl,
@@ -278,6 +298,27 @@ export default function FocusHome() {
                     )}
                   </View>
 
+                  {!running ? (
+                    <View style={styles.modes}>
+                      {MODES.map((mode) => (
+                        <Pressable
+                          key={mode.minutes}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${mode.name}, ${mode.minutes} minutes`}
+                          onPress={() =>
+                            presentSheet(mode.name, (props) => (
+                              <StartSheet {...props} tasks={data.tasks} minutes={mode.minutes} />
+                            ))
+                          }
+                          style={({ pressed }) => [styles.mode, pressed && styles.modeDown]}
+                        >
+                          <T v="display">{mode.icon}</T>
+                          <T v="heading">{mode.name}</T>
+                          <T v="small">{mode.minutes} min</T>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                   <Card style={{ padding: 4 }}>
                     <ListRow
                       icon="stats-chart"
